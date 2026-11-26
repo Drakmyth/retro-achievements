@@ -257,6 +257,7 @@ function mission_hits() => dword(player_stats_ptr + 0x78)
 function mission_marksmanship() => (dword(player_stats_ptr + 0x80) * 1.0) / (dword(player_stats_ptr + 0x7c) * 1.0)
 function mission_efficiency() => (dword(player_stats_ptr + 0x78) * 1.0) / (dword(player_stats_ptr + 0x74) * 1.0)
 function mission_timer() => float(mission_ptr + 0x6dc)
+function global_timer_deadline() => float(mission_ptr + 0x6c4)
 // Native qualification for recording an all-objectives completion time.
 function mission_par_qualified() => byte(player_stats_ptr + 0xb71)
 function mission_completion_time() => float(player_stats_ptr + 0xd4)
@@ -966,6 +967,25 @@ function leaderboard_solo_mission(mission) {
 for mission in M_ALL {
     leaderboard_solo_mission(mission)
 }
+
+// Countdown events: remaining seconds to one decimal place, higher is better.
+leaderboard(
+    title = "Solo Time Remaining: Water Supply Contamination",
+    description = "Stop all three ALA from contaminating the water supply in Carthage's Warehouse District while playing solo. Time remaining in seconds, to one decimal place.",
+    start = is_mission(M_CARTHAGE2) &&
+            is_scene(SCENE_IN_MISSION) &&
+            is_singleplayer() &&
+            mission_ptr == prev(mission_ptr) &&
+            objective_status(0) == OBJ_COMPLETE &&
+            prev(objective_status(0)) == OBJ_INCOMPLETE &&
+            prev(global_timer_deadline()) > mission_timer(),
+    cancel = always_false(),
+    submit = always_true(),
+    // Success clears the deadline. Preserve it, but use the current completion clock.
+    value = (prev(global_timer_deadline()) - mission_timer()) * 10,
+    format = "FIXED1",
+    lower_is_better = false
+)
 
 // Multiplayer set
 // Leave unconfigured until RetroAchievements assigns the subset its own game ID.
