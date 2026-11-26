@@ -54,6 +54,8 @@ TYPE_MISSABLE = "missable"
 TYPE_PROGRESSION = "progression"
 TYPE_WIN = "win_condition"
 
+SCENE_LOADING_MENU = 0x01
+SCENE_LOADING_MISSION = 0x0e
 SCENE_IN_MISSION = 0x0f
 SCENE_EQUIPMENT_SELECT = 0x12
 SCENE_FADE_OUT = 0x13
@@ -1096,10 +1098,50 @@ RPMissions = {
 }
 
 rp_mission = rich_presence_lookup("Mission", current_mission(), RPMissions, fallback="an unknown mission")
-rp_mission_time = rich_presence_value("MissionTime", mission_timer(), "SECS")
+rp_rank = rich_presence_lookup("Rank", player_rank(), {
+    0: "R1", 1: "R2", 2: "R3",
+    3: "O1", 4: "O2", 5: "O3", 6: "O4", 7: "O5", 8: "O6", 9: "O7", 10: "O8", 11: "O9",
+    12: "C1", 13: "C2", 14: "C3", 15: "C4", 16: "C5", 17: "C6",
+    18: "T1", 19: "T2", 20: "T3", 21: "T4"
+})
+rp_modes = {0: "👤", 1: "👥"}
+rp_game_mode = rich_presence_lookup("Mode", game_mode(), rp_modes)
 
-rich_presence_conditional_display(is_scene(SCENE_EQUIPMENT_SELECT), "Preparing for {0}", rp_mission)
-rich_presence_conditional_display(is_scene(SCENE_IN_MISSION), "On assignment at {0} • {1}", rp_mission, rp_mission_time)
-rich_presence_conditional_display(is_scene(SCENE_FADE_OUT), "Wrapping up at {0}", rp_mission)
-rich_presence_conditional_display(is_scene(SCENE_SUMMARY), "Reviewing the operation at {0}", rp_mission)
-rich_presence_display("At IPCA headquarters")
+// Front-end choices precede the gameplay mode update. The choice alone is not a validity flag.
+rp_frontend_mode = byte(dword(0x4ffc04) + 0x30)
+rp_menu_mode = rich_presence_lookup("MenuMode", rp_frontend_mode, rp_modes)
+rp_menu_class = dword(dword(dword(dword(0x571fb0) + 0x2c) + 0x8))
+
+// Headquarters is the default, not an enumeration of its categories or detail viewers.
+// These screens precede mode selection or are shared with that flow.
+rp_no_mode_menus = [
+    ["TitleScreen", 0x4dd0a0],
+    ["AgentCreate", 0x4dd1b0],
+    ["AgentSave", 0x4dd3a0],
+    ["AgentLoad", 0x4dd400],
+    ["GameOptions", 0x4dd580],
+    ["OnlineOfflineSelect", 0x4dd6b0],
+    ["AgentModify", 0x4de920]
+]
+rp_rank_valid = player_index < 4 && player_stats_ptr != 0 && rank_object_ptr != 0 && player_rank() <= RANK_T4
+// The native summary exit enters menu loading and records 0x14 as the previous scene.
+// This is the game's previous-scene byte, not the previous frame's scene.
+rp_returning = is_scene(SCENE_SUMMARY) ||
+               (is_scene(SCENE_LOADING_MENU) && byte(0x4ffba1) == SCENE_SUMMARY)
+
+// Explicit pre-selection exceptions must win over the headquarters default.
+rp_no_mode = (is_scene(0x02) && __ornext(any_of(rp_no_mode_menus, menu => rp_menu_class == menu[1]))) ||
+             (is_scene(SCENE_LOADING_MENU) && !rp_returning)
+rich_presence_conditional_display(rp_no_mode, "At IPCA Headquarters")
+
+// Activity overrides precede the headquarters default, each with its own mode source.
+for context in [
+    [is_scene_any_of([SCENE_LOADING_MISSION, SCENE_EQUIPMENT_SELECT]) && game_mode() <= 1, "Preparing for {0}", rp_game_mode],
+    [is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) && game_mode() <= 1, "On assignment at {0}", rp_game_mode],
+    [rp_returning && game_mode() <= 1, "Returning from {0}", rp_game_mode],
+    [dword(0x4ffc04) != 0 && rp_frontend_mode <= 1, "At IPCA Headquarters", rp_menu_mode]
+] {
+    rich_presence_conditional_display(context[0] && rp_rank_valid, context[1] + " • {1} • Rank {2}", rp_mission, context[2], rp_rank)
+    rich_presence_conditional_display(context[0], context[1] + " • {1}", rp_mission, context[2])
+}
+rich_presence_display("At IPCA Headquarters")
