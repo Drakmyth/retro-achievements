@@ -987,6 +987,24 @@ leaderboard(
     lower_is_better = false
 )
 
+leaderboard(
+    title = "Solo Time Remaining: Shooting Gallery",
+    description = "Shoot all targets in Training's advanced shooting gallery while playing solo. Time remaining in seconds, to one decimal place.",
+    start = is_mission(M_TRAINING) &&
+            is_scene(SCENE_IN_MISSION) &&
+            is_singleplayer() &&
+            mission_ptr == prev(mission_ptr) &&
+            objective_status(5) == OBJ_COMPLETE &&
+            prev(objective_status(5)) == OBJ_INCOMPLETE &&
+            prev(global_timer_deadline()) > 0,
+    cancel = always_false(),
+    submit = always_true(),
+    // Native failure checking allows a short grace period beyond the displayed countdown.
+    value = max_of([0, (prev(global_timer_deadline()) - mission_timer()) * 10]),
+    format = "FIXED1",
+    lower_is_better = false
+)
+
 // Multiplayer set
 // Leave unconfigured until RetroAchievements assigns the subset its own game ID.
 // Zero disables this set's generation; Base achievements remain available for testing.
