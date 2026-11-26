@@ -21,11 +21,12 @@ M_MONTENEGRO = 0x0f
 M_UKRAINE = 0x10
 M_TRAINING = 0x11
 M_ALL = [
+    M_TRAINING,
     M_CARTHAGE1, M_CARTHAGE2, M_CARTHAGE3, M_ITALY,
     M_BELARUS1, M_BELARUS2, M_KYRGYSTAN,
     M_YEMEN1, M_YEMEN2, M_MINSK, M_CHECHNYA,
     M_LORELEI, M_TOKYO, M_MYANMAR, M_ZURICH, M_MONTENEGRO,
-    M_UKRAINE, M_TRAINING
+    M_UKRAINE
 ]
 M_MULTIPLAYER = [
     M_CARTHAGE1, M_CARTHAGE2, M_CARTHAGE3,
@@ -256,7 +257,9 @@ function mission_hits() => dword(player_stats_ptr + 0x78)
 function mission_marksmanship() => (dword(player_stats_ptr + 0x80) * 1.0) / (dword(player_stats_ptr + 0x7c) * 1.0)
 function mission_efficiency() => (dword(player_stats_ptr + 0x78) * 1.0) / (dword(player_stats_ptr + 0x74) * 1.0)
 function mission_timer() => float(mission_ptr + 0x6dc)
-function mission_success() => byte(player_stats_ptr + 0xb71)
+// Native qualification for recording an all-objectives completion time.
+function mission_par_qualified() => byte(player_stats_ptr + 0xb71)
+function mission_completion_time() => float(player_stats_ptr + 0xd4)
 function active_interaction_gobj() => dword(active_interaction_gobj_ptr + 0x0c)
 function taser_state() => byte(taser_mgr_ptr + 0x08)
 function taser_target() => dword(taser_mgr_ptr + 0x2c)
@@ -329,7 +332,7 @@ function medal_state(medal) => byte(dword(player_stats_ptr + awards[AWARD_MEDALS
 function num_complete_omega() => sum_of(range(0, 9), index => byte(omega_array_ptr + index) / 2)
 function omega_complete() => byte(dword(player_stats_ptr + 0xaf0)) != 0
 function on_mission_end() => is_scene(SCENE_FADE_OUT) && prev(is_scene(SCENE_IN_MISSION))
-function on_mission_success() => mission_success() == 0x01 && prev(mission_success()) == 0x00
+function on_par_qualified() => mission_par_qualified() == 0x01 && prev(mission_par_qualified()) == 0x00
 function taser_has_target() => taser_target() != 0x00
 function is_taser_state(state) => taser_state() == state
 function is_taser_outcome(outcome) {
@@ -517,7 +520,7 @@ function achievement_bythebook(mission, points) {
         type = TYPE_NORMAL,
         trigger = is_mission(mission) &&
                   is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
-                  trigger_when(on_mission_success()) &&
+                  trigger_when(on_par_qualified()) &&
                   is_mission_end_state(END_SUCCESS) &&
                   is_singleplayer() &&
                   is_under_par(mission) &&
@@ -672,7 +675,7 @@ achievement(
     points = 10,
     type = TYPE_NORMAL,
     trigger = is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
-              trigger_when(on_mission_success()) &&
+              trigger_when(on_par_qualified()) &&
               is_mission_end_state(END_SUCCESS) &&
               is_singleplayer() &&
               no_failed_pinnacle_requirements()
@@ -717,7 +720,7 @@ achievement(
     points = 5,
     type = TYPE_NORMAL,
     trigger = never(!is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT])) &&
-              trigger_when(on_mission_success()) &&
+              trigger_when(on_par_qualified()) &&
               is_mission_end_state(END_SUCCESS) &&
               is_singleplayer() &&
               once(
@@ -922,6 +925,47 @@ achievement_bythebook(M_MYANMAR, 10)
 achievement_bythebook(M_ZURICH, 10)
 achievement_bythebook(M_MONTENEGRO, 10)
 achievement_bythebook(M_UKRAINE, 10)
+
+// Solo mission leaderboards
+function mission_location(mission) {
+    name = missions[mission][IDX_NAME]
+    for index in range(0, length(name) - 1) {
+        if (substring(name, index, 1) == ":") {
+            location = substring(name, index + 2)
+            if (mission == M_TRAINING) {
+                location = "IPCA " + location
+            }
+            return location
+        }
+    }
+    return name
+}
+
+function leaderboard_solo_mission(mission) {
+    qualifying_finish = is_mission(mission) &&
+                        is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
+                        is_singleplayer() &&
+                        player_index == prev(player_index) &&
+                        player_stats_ptr == prev(player_stats_ptr) &&
+                        on_par_qualified() &&
+                        mission_completion_time() >= 0
+
+    leaderboard(
+        title = "Solo Mission Time: " + mission_location(mission),
+        description = "Complete all solo objectives in " + missions[mission][IDX_NAME] + " and finish as quickly as possible. No par-time limit.",
+        start = qualifying_finish,
+        cancel = always_false(),
+        submit = qualifying_finish,
+        // The game converts this captured time to whole seconds for its best-time record.
+        value = mission_completion_time(),
+        format = "SECS",
+        lower_is_better = true
+    )
+}
+
+for mission in M_ALL {
+    leaderboard_solo_mission(mission)
+}
 
 // Multiplayer set
 // Leave unconfigured until RetroAchievements assigns the subset its own game ID.
