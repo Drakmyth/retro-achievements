@@ -67,30 +67,38 @@ OBJ_FAILED = 0x02
 
 IDX_SLUG = 0
 IDX_PAR = 1
-IDX_NAME = 2
-IDX_TITLE_SLUG = 3
-IDX_NUM_OBJS = 4
+IDX_REGION = 2
+IDX_LOCATION = 3
+IDX_TITLE_SLUG = 4
+IDX_NUM_OBJS = 5
+IDX_RP_PREFIX = 6
 
-// mission: [slug, par, name, title_slug, num_objectives]
 missions = {
-    M_CARTHAGE1: ["CARTHAGE1", 11, "Carthage, Michigan: Quarantine Zone", "Carthage 1", 8],
-    M_CARTHAGE2: ["CARTHAGE2", 8, "Carthage, Michigan: Warehouse District", "Carthage 2", 10],
-    M_CARTHAGE3: ["CARTHAGE3", 5, "Carthage, Michigan: Carthage Mall", "Carthage 3", 5],
-    M_ITALY: ["ITALY", 7, "Pescara, Italy: St. Cetteo Square", "Italy", 4],
-    M_BELARUS1: ["BELARUS1", 18, "Mazyr, Belarus: Krivorozhstal Mill", "Belarus 1", 10],
-    M_BELARUS2: ["BELARUS2", 15, "Mazyr, Belarus: Belaya Vezha", "Belarus 2", 12],
-    M_KYRGYSTAN: ["KYRGSTAN", 13, "Tash, Kumyr, Kyrgystan: Saydahmat's Village", "Kyrgystan", 14],
-    M_YEMEN1: ["YEMEN1", 18, "Sana'a, Yemen: Arms Bazaar", "Yemen 1", 13],
-    M_YEMEN2: ["YEMEN2", 17, "Sana'a, Yemen: Taherir Palace", "Yemen 2", 7],
-    M_MINSK: ["MINSK", 10, "Minsk, Belarus: International University", "Minsk", 12],
-    M_CHECHNYA: ["CHECHNYA", 12, "Samashki, Chechnya: Ivankov's Home", "Chechnya", 12],
-    M_LORELEI: ["LORELEI", 28, "North Atlantic: Lorelei Salvage Rig", "Lorelei", 16],
-    M_TOKYO: ["TOKYO", 15, "Tokyo, Japan: Murakawa Tower", "Tokyo", 12],
-    M_MYANMAR: ["MYANMAR", 20, "Taguang, Myanmar: Irawaddy Basin", "Myanmar", 14],
-    M_ZURICH: ["ZURICH", 18, "Zurich, Switzerland: Niculescu Funds Tower", "Zurich", 13],
-    M_MONTENEGRO: ["MNTNEGR", 10, "Budva, Montenegro: Niculescu's Villa Estate", "Montenegro", 5],
-    M_UKRAINE: ["UKRAINE", 25, "Kiev, Ukraine: Chechen Terrorist Base", "Ukraine", 7],
-    M_TRAINING: ["TRAINING", 3, "IPCA European Command: Training Center", "Training", 7],
+    // Mission      Slug          Par  Region                      Location                      Title slug     Objectives  RP prefix
+    M_CARTHAGE1:  ["CARTHAGE1",   11, "Carthage, Michigan",       "Quarantine Zone",             "Carthage 1",   8, "Carthage: "],
+    M_CARTHAGE2:  ["CARTHAGE2",    8, "Carthage, Michigan",       "Warehouse District",          "Carthage 2",  10, "Carthage: "],
+    M_CARTHAGE3:  ["CARTHAGE3",    5, "Carthage, Michigan",       "Carthage Mall",               "Carthage 3",   5, ""],
+    M_ITALY:      ["ITALY",        7, "Pescara, Italy",           "St. Cetteo Square",           "Italy",        4, ""],
+    M_BELARUS1:   ["BELARUS1",    18, "Mazyr, Belarus",           "Krivorozhstal Mill",          "Belarus 1",   10, ""],
+    M_BELARUS2:   ["BELARUS2",    15, "Mazyr, Belarus",           "Belaya Vezha",                "Belarus 2",   12, ""],
+    M_KYRGYSTAN:  ["KYRGSTAN",    13, "Tash, Kumyr, Kyrgystan",   "Saydahmat's Village",         "Kyrgystan",   14, ""],
+    M_YEMEN1:     ["YEMEN1",      18, "Sana'a, Yemen",            "Arms Bazaar",                 "Yemen 1",     13, "Sana'a "],
+    M_YEMEN2:     ["YEMEN2",      17, "Sana'a, Yemen",            "Taherir Palace",              "Yemen 2",      7, ""],
+    M_MINSK:      ["MINSK",       10, "Minsk, Belarus",           "International University",    "Minsk",       12, "Minsk "],
+    M_CHECHNYA:   ["CHECHNYA",    12, "Samashki, Chechnya",       "Ivankov's Home",              "Chechnya",    12, ""],
+    M_LORELEI:    ["LORELEI",     28, "North Atlantic",           "Lorelei Salvage Rig",         "Lorelei",     16, ""],
+    M_TOKYO:      ["TOKYO",       15, "Tokyo, Japan",             "Murakawa Tower",              "Tokyo",       12, ""],
+    M_MYANMAR:    ["MYANMAR",     20, "Taguang, Myanmar",          "Irawaddy Basin",              "Myanmar",     14, ""],
+    M_ZURICH:     ["ZURICH",      18, "Zurich, Switzerland",      "Niculescu Funds Tower",       "Zurich",      13, ""],
+    M_MONTENEGRO: ["MNTNEGR",     10, "Budva, Montenegro",        "Niculescu's Villa Estate",    "Montenegro",   5, ""],
+    M_UKRAINE:    ["UKRAINE",     25, "Kiev, Ukraine",            "Chechen Terrorist Base",      "Ukraine",      7, ""],
+    M_TRAINING:   ["TRAINING",     3, "IPCA European Command",    "Training Center",             "Training",     7, "IPCA "]
+}
+
+function mission_name(mission) => missions[mission][IDX_REGION] + ": " + missions[mission][IDX_LOCATION]
+function mission_location(mission) {
+    if (mission == M_TRAINING) return "IPCA " + missions[mission][IDX_LOCATION]
+    return missions[mission][IDX_LOCATION]
 }
 
 RANK_R3 = 0x02
@@ -98,15 +106,17 @@ RANK_O9 = 0x0b
 RANK_C6 = 0x11
 RANK_T4 = 0x15
 
-IDX_RANK_NUM = 0
-IDX_RANK_NAME = 1
-
-// rank: [rank_num, rank_name]
-ranks = {
-    RANK_R3: ["R3", "Intelligence Agent"],
-    RANK_O9: ["O9", "Intelligence Analyst Specialist"],
-    RANK_C6: ["C6", "Intelligence Operations Commander"],
-    RANK_T4: ["T4", "Commander in Chief"]
+rank_codes = [
+    "R1", "R2", "R3",
+    "O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "O9",
+    "C1", "C2", "C3", "C4", "C5", "C6",
+    "T1", "T2", "T3", "T4"
+]
+rank_names = {
+    RANK_R3: "Intelligence Agent",
+    RANK_O9: "Intelligence Analyst Specialist",
+    RANK_C6: "Intelligence Operations Commander",
+    RANK_T4: "Commander in Chief"
 }
 
 RATING_KILLS = 0
@@ -124,16 +134,24 @@ IDX_PREFIX = 5
 IDX_SUFFIX = 6
 IDX_OFFSET = 7
 
-// rating: [title, tier1, tier2, tier3, tier4, prefix, suffix]
 ratings = {
-    RATING_KILLS: ["Combat Specialist", 300, 600, 900, 1300, "Kill ", " targets", 0x08],
-    RATING_KNIVES: ["Combat Knife Specialist", 50, 100, 250, 450, "Kill ", " targets with knives", 0x0c],
-    RATING_HEADSHOTS: ["Combat Sharp Shooter", 200, 450, 750, 1100, "Kill ", " targets with headshots", 0x10],
-    RATING_NON_LETHAL: ["Non-Lethal Force Specialist", 50, 100, 200, 350, "Use non-lethal force to take down ", " targets", 0x20],
-    RATING_EXPLOSIVES: ["Tactical Explosives Specialist", 100, 200, 350, 500, "Kill ", " targets with explosives", 0x18]
+    // Rating           Title                            Tier 1   2    3     4  Description prefix                  Description suffix           Stats offset
+    RATING_KILLS:      ["Combat Specialist",              300, 600, 900, 1300, "Kill ",                             " targets",                 0x08],
+    RATING_KNIVES:     ["Combat Knife Specialist",         50, 100, 250,  450, "Kill ",                             " targets with knives",     0x0c],
+    RATING_HEADSHOTS:  ["Combat Sharp Shooter",           200, 450, 750, 1100, "Kill ",                             " targets with headshots",  0x10],
+    RATING_NON_LETHAL: ["Non-Lethal Force Specialist",     50, 100, 200,  350, "Use non-lethal force to take down ", " targets",                 0x20],
+    RATING_EXPLOSIVES: ["Tactical Explosives Specialist", 100, 200, 350,  500, "Kill ",                             " targets with explosives", 0x18]
 }
 
-tiers = ["", "Intermediate", "Advanced", "Expert", "Elite"]
+IDX_TIER_TITLE = 0
+IDX_TIER_POINTS = 1
+tiers = [
+    ["",             0],
+    ["Intermediate", 5],
+    ["Advanced",     5],
+    ["Expert",       5],
+    ["Elite",       10]
+]
 
 AWARD_SRATINGS = 0
 AWARD_COMMENDATIONS = 1
@@ -145,20 +163,17 @@ IDX_AWARD_NAME = 0
 IDX_COUNT = 1
 IDX_ARRAY_OFFSET = 2
 
-// award_type: [name, count, array_offset]
 awards = {
     AWARD_SRATINGS: ["Special Agency Ratings", 8, 0xab0],
     AWARD_COMMENDATIONS: ["Commendations", 8, 0xac0],
     AWARD_MEDALS: ["Medals", 15, 0xad0]
 }
 
-// mission: objective_index
 solo_team_objs = {
     M_CARTHAGE3: 1,
     M_YEMEN2: 6
 }
 
-// mission: [...objective_indices]
 hidden_objs = {
     M_CARTHAGE2: [7], // Mujari's recorder
     M_BELARUS1: [1], // Cow tissue sample
@@ -232,10 +247,11 @@ imani_in_end_box_ptr = dword(dword(script_variable_array_ptr + 0x254) + 0x0c)
 leonov_done_riding_ptr = dword(dword(script_variable_array_ptr + 0x1b4) + 0x0c)
 helicopter_fix_abort_ptr = dword(dword(script_variable_array_ptr + 0x4ec) + 0x0c)
 helicopter_fixed_ptr = dword(dword(script_variable_array_ptr + 0x4f0) + 0x0c)
+
 function game_mode() => byte(0x5721c8)
 function current_scene() => byte(0x4ffba0)
 function current_mission() => dword(0x494198)
-function mission_end_state() => byte(0x4ffd15) + (byte(0x4ffd14) * 2) // No <<, so we have to + instead of |
+function mission_end_state() => byte(0x4ffd15) + (byte(0x4ffd14) * 2)
 function player_health() => float(player_ptr + 0x40)
 function player_health_max() => dword(player_ptr + 0x3398)
 function player_rank() => dword(rank_object_ptr + 0x4)
@@ -279,9 +295,9 @@ function leonov_done_riding() => dword(leonov_done_riding_ptr)
 function helicopter_fix_abort() => dword(helicopter_fix_abort_ptr)
 function helicopter_fixed() => dword(helicopter_fixed_ptr)
 function mission_solo_par(mission) {
-    // Training doesn't have a defined solo par, so we make one up
+    // Training has no native solo par; use the set's three-minute limit.
     if (mission == M_TRAINING)
-        return 180 // 3 Minutes
+        return missions[mission][IDX_PAR] * 60
 
     return dword(mission_stats_ptr + (mission * 32) + 0x08)
 }
@@ -331,7 +347,7 @@ function num_complete_awards(award, indices=[]) {
     return count
 }
 function medal_state(medal) => byte(dword(player_stats_ptr + awards[AWARD_MEDALS][IDX_ARRAY_OFFSET]) + (medal * 20))
-// Integer division on omega_array_ptr bytes effectively treats 0x00 and 0x01 as 0x00, and 0x02 as 0x01
+// Omega records use 0/1 for incomplete and 2 for complete.
 function num_complete_omega() => sum_of(range(0, 9), index => byte(omega_array_ptr + index) / 2)
 function omega_complete() => byte(dword(player_stats_ptr + 0xaf0)) != 0
 function on_mission_end() => is_scene(SCENE_FADE_OUT) && prev(is_scene(SCENE_IN_MISSION))
@@ -353,7 +369,7 @@ function achievement_mission(mission, title, points, type=TYPE_PROGRESSION) {
 
     achievement(
         title = title,
-        description = "Complete the " + missions[mission][IDX_NAME] + bonus + " mission",
+        description = "Complete the " + mission_name(mission) + bonus + " mission",
         points = points,
         type = type,
         trigger = is_mission(mission) &&
@@ -365,7 +381,7 @@ function achievement_mission(mission, title, points, type=TYPE_PROGRESSION) {
 function achievement_unlock_bonus(mission, title, points) {
     achievement(
         title = title,
-        description = "Unlock the " + missions[mission][IDX_NAME] + " bonus mission",
+        description = "Unlock the " + mission_name(mission) + " bonus mission",
         points = points,
         type = TYPE_NORMAL,
         trigger = is_scene(SCENE_IN_MISSION) &&
@@ -385,15 +401,15 @@ function achievement_unlock_bonus(mission, title, points) {
 }
 
 function achievement_rank(rank, title, points, set=0) {
-    rank_num = ranks[rank][IDX_RANK_NUM]
-    rank_name = ranks[rank][IDX_RANK_NAME]
+    rank_code = rank_codes[rank]
+    rank_name = rank_names[rank]
     
     or_higher = ""
     if (rank < RANK_T4) {
         or_higher = " or higher"
     }
     
-    description = "Reach Rank " + rank_num + " - " + rank_name + or_higher
+    description = "Reach Rank " + rank_code + " - " + rank_name + or_higher
 
     earning_context = is_scene(SCENE_IN_MISSION) &&
                       prev(is_scene(SCENE_IN_MISSION)) &&
@@ -422,8 +438,9 @@ function achievement_rank(rank, title, points, set=0) {
     )
 }
 
-function achievement_rating(rating, tier, points) {
-    title = tiers[tier] + " " + ratings[rating][IDX_RATING_TITLE]
+function achievement_rating(rating, tier) {
+    title = tiers[tier][IDX_TIER_TITLE] + " " + ratings[rating][IDX_RATING_TITLE]
+    points = tiers[tier][IDX_TIER_POINTS]
     description = ratings[rating][IDX_PREFIX] + ratings[rating][tier] + ratings[rating][IDX_SUFFIX]
 
     earning_context = is_scene(SCENE_IN_MISSION) &&
@@ -496,7 +513,7 @@ function achievement_award(award, title, points, indices=[], set=0) {
     )
 }
 
-function achievement_bythebook(mission, points) {
+function achievement_by_the_book(mission, points) {
     obj_count = missions[mission][IDX_NUM_OBJS]
     solo_obj_count = obj_count
     
@@ -561,26 +578,11 @@ achievement_rank(RANK_R3, "Star Recruit", 2)
 achievement_rank(RANK_O9, "Officer's Club", 5)
 achievement_rank(RANK_C6, "Command Performance", 10)
 
-achievement_rating(RATING_KILLS, TIER1, 5)
-achievement_rating(RATING_KILLS, TIER2, 5)
-achievement_rating(RATING_KILLS, TIER3, 5)
-achievement_rating(RATING_KILLS, TIER4, 10)
-achievement_rating(RATING_KNIVES, TIER1, 5)
-achievement_rating(RATING_KNIVES, TIER2, 5)
-achievement_rating(RATING_KNIVES, TIER3, 5)
-achievement_rating(RATING_KNIVES, TIER4, 10)
-achievement_rating(RATING_HEADSHOTS, TIER1, 5)
-achievement_rating(RATING_HEADSHOTS, TIER2, 5)
-achievement_rating(RATING_HEADSHOTS, TIER3, 5)
-achievement_rating(RATING_HEADSHOTS, TIER4, 10)
-achievement_rating(RATING_NON_LETHAL, TIER1, 5)
-achievement_rating(RATING_NON_LETHAL, TIER2, 5)
-achievement_rating(RATING_NON_LETHAL, TIER3, 5)
-achievement_rating(RATING_NON_LETHAL, TIER4, 10)
-achievement_rating(RATING_EXPLOSIVES, TIER1, 5)
-achievement_rating(RATING_EXPLOSIVES, TIER2, 5)
-achievement_rating(RATING_EXPLOSIVES, TIER3, 5)
-achievement_rating(RATING_EXPLOSIVES, TIER4, 10)
+for rating in range(RATING_KILLS, RATING_EXPLOSIVES) {
+    for tier in range(TIER1, TIER4) {
+        achievement_rating(rating, tier)
+    }
+}
 
 // Ordinary solo collections exclude team objectives, including the CARTHAGE3 SWAT rescue.
 achievement_award(AWARD_SRATINGS, "Almost One of the Elite", 5, indices=[0, 2, 3, 6, 7])
@@ -625,7 +627,6 @@ achievement(
 SOLO_ZEUS_MASKS = [0xc8755c3e, 0x001a5049, 0x280ec420, 0x4129204b, 0x5a81da50, 0x0c61c044]
 
 function all_zeus_objectives_complete(base_addr_resolver, masks=[]) {
-    // Fourth word includes LOR_SAVEWORKERS (ID 120) and LOR_SAMPLE (ID 126).
     if (length(masks) == 0) {
         masks = [0xc9755cbe, 0x801a5169, 0x2c4ec420, 0x4129204b, 0x5a81da50, 0x2c61c046]
     }
@@ -657,7 +658,7 @@ achievement(
               )
 )
 
-function no_failed_pinnacle_requirements() {
+function meets_pinnacle_requirements() {
     return any_of(M_ALL, mission =>
         is_mission(mission) &&
         is_under_par(mission) &&
@@ -681,7 +682,7 @@ achievement(
               trigger_when(on_par_qualified()) &&
               is_mission_end_state(END_SUCCESS) &&
               is_singleplayer() &&
-              no_failed_pinnacle_requirements()
+              meets_pinnacle_requirements()
 )
 
 function on_objective_revealed(index) {
@@ -910,38 +911,10 @@ achievement(
               helicopter_fixed() == 0
 )
 
-achievement_bythebook(M_TRAINING, 5)
-achievement_bythebook(M_CARTHAGE1, 10)
-achievement_bythebook(M_CARTHAGE2, 10)
-achievement_bythebook(M_CARTHAGE3, 10)
-achievement_bythebook(M_ITALY, 10)
-achievement_bythebook(M_BELARUS1, 10)
-achievement_bythebook(M_BELARUS2, 10)
-achievement_bythebook(M_KYRGYSTAN, 10)
-achievement_bythebook(M_YEMEN1, 10)
-achievement_bythebook(M_YEMEN2, 10)
-achievement_bythebook(M_MINSK, 10)
-achievement_bythebook(M_CHECHNYA, 10)
-achievement_bythebook(M_LORELEI, 10)
-achievement_bythebook(M_TOKYO, 10)
-achievement_bythebook(M_MYANMAR, 10)
-achievement_bythebook(M_ZURICH, 10)
-achievement_bythebook(M_MONTENEGRO, 10)
-achievement_bythebook(M_UKRAINE, 10)
-
-// Solo mission leaderboards
-function mission_location(mission) {
-    name = missions[mission][IDX_NAME]
-    for index in range(0, length(name) - 1) {
-        if (substring(name, index, 1) == ":") {
-            location = substring(name, index + 2)
-            if (mission == M_TRAINING) {
-                location = "IPCA " + location
-            }
-            return location
-        }
-    }
-    return name
+for mission in M_ALL {
+    points = 10
+    if (mission == M_TRAINING) points = 5
+    achievement_by_the_book(mission, points)
 }
 
 function leaderboard_solo_mission(mission) {
@@ -955,7 +928,7 @@ function leaderboard_solo_mission(mission) {
 
     leaderboard(
         title = "Solo Mission Time: " + mission_location(mission),
-        description = "Complete all solo objectives in " + missions[mission][IDX_NAME] + " and finish as quickly as possible. No par-time limit.",
+        description = "Complete all solo objectives in " + mission_name(mission) + " and finish as quickly as possible. No par-time limit.",
         start = qualifying_finish,
         cancel = always_false(),
         submit = qualifying_finish,
@@ -970,80 +943,46 @@ for mission in M_ALL {
     leaderboard_solo_mission(mission)
 }
 
-// Countdown events: remaining seconds to one decimal place, higher is better.
-leaderboard(
-    title = "Solo Time Remaining: Water Supply Contamination",
-    description = "Stop all three ALA from contaminating the water supply in Carthage's Warehouse District while playing solo. Time remaining in seconds, to one decimal place.",
-    start = is_mission(M_CARTHAGE2) &&
-            is_scene(SCENE_IN_MISSION) &&
-            is_singleplayer() &&
-            mission_ptr == prev(mission_ptr) &&
-            objective_status(0) == OBJ_COMPLETE &&
-            prev(objective_status(0)) == OBJ_INCOMPLETE &&
-            prev(global_timer_deadline()) > mission_timer(),
-    cancel = always_false(),
-    submit = always_true(),
-    // Success clears the deadline. Preserve it, but use the current completion clock.
-    value = (prev(global_timer_deadline()) - mission_timer()) * 10,
-    format = "FIXED1",
-    lower_is_better = false
-)
+function leaderboard_countdown(mission, objective, title, description, allow_grace=false) {
+    // Success clears the deadline; subtract the current clock from the previous deadline.
+    remaining = (prev(global_timer_deadline()) - mission_timer()) * 10
+    deadline_minimum = mission_timer()
+    if (allow_grace) {
+        // Training's native failure check permits completion just beyond zero.
+        remaining = max_of([0, remaining])
+        deadline_minimum = 0
+    }
 
-leaderboard(
-    title = "Solo Time Remaining: Shooting Gallery",
-    description = "Shoot all targets in Training's advanced shooting gallery while playing solo. Time remaining in seconds, to one decimal place.",
-    start = is_mission(M_TRAINING) &&
-            is_scene(SCENE_IN_MISSION) &&
-            is_singleplayer() &&
-            mission_ptr == prev(mission_ptr) &&
-            objective_status(5) == OBJ_COMPLETE &&
-            prev(objective_status(5)) == OBJ_INCOMPLETE &&
-            prev(global_timer_deadline()) > 0,
-    cancel = always_false(),
-    submit = always_true(),
-    // Native failure checking allows a short grace period beyond the displayed countdown.
-    value = max_of([0, (prev(global_timer_deadline()) - mission_timer()) * 10]),
-    format = "FIXED1",
-    lower_is_better = false
-)
+    leaderboard(
+        title = "Solo Time Remaining: " + title,
+        description = description + " while playing solo. Time remaining in seconds, to one decimal place.",
+        start = is_mission(mission) &&
+                is_scene(SCENE_IN_MISSION) &&
+                is_singleplayer() &&
+                mission_ptr == prev(mission_ptr) &&
+                objective_status(objective) == OBJ_COMPLETE &&
+                prev(objective_status(objective)) == OBJ_INCOMPLETE &&
+                prev(global_timer_deadline()) > deadline_minimum,
+        cancel = always_false(),
+        submit = always_true(),
+        value = remaining,
+        format = "FIXED1",
+        lower_is_better = false
+    )
+}
 
-leaderboard(
-    title = "Solo Time Remaining: Security Room Guards",
-    description = "Eliminate all security room guards in Taherir Palace while playing solo. Time remaining in seconds, to one decimal place.",
-    start = is_mission(M_YEMEN2) &&
-            is_scene(SCENE_IN_MISSION) &&
-            is_singleplayer() &&
-            mission_ptr == prev(mission_ptr) &&
-            objective_status(0) == OBJ_COMPLETE &&
-            prev(objective_status(0)) == OBJ_INCOMPLETE &&
-            prev(global_timer_deadline()) > mission_timer(),
-    cancel = always_false(),
-    submit = always_true(),
-    value = (prev(global_timer_deadline()) - mission_timer()) * 10,
-    format = "FIXED1",
-    lower_is_better = false
-)
+countdowns = [
+    // Mission, objective, title, description, allow grace
+    [M_CARTHAGE2, 0, "Water Supply Contamination", "Stop all three ALA from contaminating the water supply in Carthage's Warehouse District", false],
+    [M_TRAINING,  5, "Shooting Gallery",           "Shoot all targets in Training's advanced shooting gallery", true],
+    [M_YEMEN2,    0, "Security Room Guards",       "Eliminate all security room guards in Taherir Palace", false],
+    [M_ZURICH,    0, "Mainframe Access",           "Access the mainframe computer and plant the virus in Zurich", false]
+]
+for event in countdowns {
+    leaderboard_countdown(event[0], event[1], event[2], event[3], event[4])
+}
 
-leaderboard(
-    title = "Solo Time Remaining: Mainframe Access",
-    description = "Access the mainframe computer and plant the virus in Zurich while playing solo. Time remaining in seconds, to one decimal place.",
-    start = is_mission(M_ZURICH) &&
-            is_scene(SCENE_IN_MISSION) &&
-            is_singleplayer() &&
-            mission_ptr == prev(mission_ptr) &&
-            objective_status(0) == OBJ_COMPLETE &&
-            prev(objective_status(0)) == OBJ_INCOMPLETE &&
-            prev(global_timer_deadline()) > mission_timer(),
-    cancel = always_false(),
-    submit = always_true(),
-    value = (prev(global_timer_deadline()) - mission_timer()) * 10,
-    format = "FIXED1",
-    lower_is_better = false
-)
-
-// Multiplayer set
-// Leave unconfigured until RetroAchievements assigns the subset its own game ID.
-// Zero disables this set's generation; Base achievements remain available for testing.
+// Set the RA subset's game ID to enable Multiplayer generation.
 MULTIPLAYER_GAME_ID = 0
 if (MULTIPLAYER_GAME_ID != 0) {
     multiplayer_set = achievement_set("Multiplayer", type="SPECIALTY", game_id=MULTIPLAYER_GAME_ID)
@@ -1076,34 +1015,16 @@ if (MULTIPLAYER_GAME_ID != 0) {
     )
 }
 
-RPMissions = {
-    M_CARTHAGE1: "Carthage: Quarantine Zone",
-    M_CARTHAGE2: "Carthage: Warehouse District",
-    M_CARTHAGE3: "Carthage Mall",
-    M_ITALY: "St. Cetteo Square",
-    M_BELARUS1: "Krivorozhstal Mill",
-    M_BELARUS2: "Belaya Vezha",
-    M_KYRGYSTAN: "Saydahmat's Village",
-    M_YEMEN1: "Sana'a Arms Bazaar",
-    M_YEMEN2: "Taherir Palace",
-    M_MINSK: "Minsk International University",
-    M_CHECHNYA: "Ivankov's Home",
-    M_LORELEI: "Lorelei Salvage Rig",
-    M_TOKYO: "Murakawa Tower",
-    M_MYANMAR: "Irawaddy Basin",
-    M_ZURICH: "Niculescu Funds Tower",
-    M_MONTENEGRO: "Niculescu's Villa Estate",
-    M_UKRAINE: "Chechen Terrorist Base",
-    M_TRAINING: "IPCA Training Center"
+rp_locations = {}
+for mission in M_ALL {
+    rp_locations[mission] = missions[mission][IDX_RP_PREFIX] + missions[mission][IDX_LOCATION]
 }
-
-rp_mission = rich_presence_lookup("Mission", current_mission(), RPMissions, fallback="an unknown mission")
-rp_rank = rich_presence_lookup("Rank", player_rank(), {
-    0: "R1", 1: "R2", 2: "R3",
-    3: "O1", 4: "O2", 5: "O3", 6: "O4", 7: "O5", 8: "O6", 9: "O7", 10: "O8", 11: "O9",
-    12: "C1", 13: "C2", 14: "C3", 15: "C4", 16: "C5", 17: "C6",
-    18: "T1", 19: "T2", 20: "T3", 21: "T4"
-})
+rp_ranks = {}
+for rank in range(0, RANK_T4) {
+    rp_ranks[rank] = rank_codes[rank]
+}
+rp_mission = rich_presence_lookup("Mission", current_mission(), rp_locations, fallback="an unknown mission")
+rp_rank = rich_presence_lookup("Rank", player_rank(), rp_ranks)
 rp_modes = {0: "👤", 1: "👥"}
 rp_game_mode = rich_presence_lookup("Mode", game_mode(), rp_modes)
 
@@ -1112,8 +1033,7 @@ rp_frontend_mode = byte(dword(0x4ffc04) + 0x30)
 rp_menu_mode = rich_presence_lookup("MenuMode", rp_frontend_mode, rp_modes)
 rp_menu_class = dword(dword(dword(dword(0x571fb0) + 0x2c) + 0x8))
 
-// Headquarters is the default, not an enumeration of its categories or detail viewers.
-// These screens precede mode selection or are shared with that flow.
+// Shared profile/options screens can also be reached before mode selection.
 rp_no_mode_menus = [
     ["TitleScreen", 0x4dd0a0],
     ["AgentCreate", 0x4dd1b0],
@@ -1124,17 +1044,15 @@ rp_no_mode_menus = [
     ["AgentModify", 0x4de920]
 ]
 rp_rank_valid = player_index < 4 && player_stats_ptr != 0 && rank_object_ptr != 0 && player_rank() <= RANK_T4
-// The native summary exit enters menu loading and records 0x14 as the previous scene.
-// This is the game's previous-scene byte, not the previous frame's scene.
+// Summary exit records 0x14 in the game's previous-scene byte, not the previous frame.
 rp_returning = is_scene(SCENE_SUMMARY) ||
                (is_scene(SCENE_LOADING_MENU) && byte(0x4ffba1) == SCENE_SUMMARY)
 
-// Explicit pre-selection exceptions must win over the headquarters default.
+// RP uses the first matching display: pre-selection exceptions precede the defaults.
 rp_no_mode = (is_scene(0x02) && __ornext(any_of(rp_no_mode_menus, menu => rp_menu_class == menu[1]))) ||
              (is_scene(SCENE_LOADING_MENU) && !rp_returning)
 rich_presence_conditional_display(rp_no_mode, "At IPCA Headquarters")
 
-// Activity overrides precede the headquarters default, each with its own mode source.
 for context in [
     [is_scene_any_of([SCENE_LOADING_MISSION, SCENE_EQUIPMENT_SELECT]) && game_mode() <= 1, "Preparing for {0}", rp_game_mode],
     [is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) && game_mode() <= 1, "On assignment at {0}", rp_game_mode],
