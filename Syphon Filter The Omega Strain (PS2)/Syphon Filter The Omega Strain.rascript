@@ -312,10 +312,13 @@ function is_mission(mission) => current_mission() == mission
 function is_singleplayer() => game_mode() == 0x00
 function is_multiplayer() => game_mode() == 0x01
 function is_mission_end_state(state) => mission_end_state() == state
-function num_complete_awards(award) {
+function num_complete_awards(award, indices=[]) {
+    if (length(indices) == 0) {
+        indices = range(0, awards[award][IDX_COUNT] - 1)
+    }
     // Valid header states are 0, 1, and 2; either set bit contributes one award.
     count = 0
-    for index in range(0, awards[award][IDX_COUNT] - 1) {
+    for index in indices {
         addr = dword(player_stats_ptr + awards[award][IDX_ARRAY_OFFSET]) + (index * 20)
         count = count + bit0(addr) + bit1(addr)
     }
@@ -375,7 +378,7 @@ function achievement_unlock_bonus(mission, title, points) {
     )
 }
 
-function achievement_rank(rank, title, points) {
+function achievement_rank(rank, title, points, set=0) {
     rank_num = ranks[rank][IDX_RANK_NUM]
     rank_name = ranks[rank][IDX_RANK_NAME]
     
@@ -398,6 +401,7 @@ function achievement_rank(rank, title, points) {
         description = description,
         points = points,
         type = TYPE_NORMAL,
+        set = set,
         trigger = earning_context &&
                   (
                       (player_rank() >= rank && previous_player_rank() < rank) ||
@@ -444,7 +448,17 @@ function achievement_rating(rating, tier, points) {
     )
 }
 
-function achievement_award(award, title, points) {
+function achievement_award(award, title, points, indices=[], set=0) {
+    count = awards[award][IDX_COUNT]
+    description = "Earn all of the " + awards[award][IDX_AWARD_NAME]
+    if (length(indices) != 0) {
+        count = length(indices)
+        if (award == AWARD_COMMENDATIONS) {
+            description = "Earn all of the Agency Commendations"
+        }
+        description = description + " that can be completed solo"
+    }
+
     // All three award categories share mission-end processing before fade-out.
     earning_context = is_scene(SCENE_IN_MISSION) &&
                       prev(is_scene(SCENE_IN_MISSION)) &&
@@ -455,19 +469,20 @@ function achievement_award(award, title, points) {
 
     achievement(
         title = title,
-        description = "Earn all of the " + awards[award][IDX_AWARD_NAME],
+        description = description,
         points = points,
         type = TYPE_NORMAL,
+        set = set,
         trigger = earning_context &&
                   (
                       (
-                          num_complete_awards(award) == awards[award][IDX_COUNT] &&
-                          prev(num_complete_awards(award) < awards[award][IDX_COUNT])
+                          num_complete_awards(award, indices) == count &&
+                          prev(num_complete_awards(award, indices) < count)
                       ) ||
                       (
-                          measured(num_complete_awards(award) == awards[award][IDX_COUNT], when=
+                          measured(num_complete_awards(award, indices) == count, when=
                               earning_context &&
-                              num_complete_awards(award) > prev(num_complete_awards(award))
+                              num_complete_awards(award, indices) > prev(num_complete_awards(award, indices))
                           ) &&
                           trigger_when(always_false())
                       )
@@ -539,7 +554,6 @@ achievement_mission(M_UKRAINE, "For the Cause!", 25, TYPE_WIN)
 achievement_rank(RANK_R3, "Star Recruit", 5)
 achievement_rank(RANK_O9, "Officer's Club", 5)
 achievement_rank(RANK_C6, "Command Performance", 5)
-achievement_rank(RANK_T4, "Top Brass", 5)
 
 achievement_rating(RATING_KILLS, TIER1, 5)
 achievement_rating(RATING_KILLS, TIER2, 5)
@@ -562,9 +576,10 @@ achievement_rating(RATING_EXPLOSIVES, TIER2, 5)
 achievement_rating(RATING_EXPLOSIVES, TIER3, 5)
 achievement_rating(RATING_EXPLOSIVES, TIER4, 5)
 
-achievement_award(AWARD_SRATINGS, "One of the Elite", 5)
-achievement_award(AWARD_COMMENDATIONS, "Permanent Record", 5)
-achievement_award(AWARD_MEDALS, "Beyond the Call", 5)
+// Ordinary solo collections exclude team objectives, including the CARTHAGE3 SWAT rescue.
+achievement_award(AWARD_SRATINGS, "Almost One of the Elite", 5, indices=[0, 2, 3, 6, 7])
+achievement_award(AWARD_COMMENDATIONS, "Semi-Permanent Record", 5, indices=[3, 4, 5])
+achievement_award(AWARD_MEDALS, "Not Quite Beyond the Call", 5, indices=[0, 2, 7, 9, 14])
 
 function can_earn_cure() {
     return is_scene(SCENE_IN_MISSION) &&
@@ -601,9 +616,13 @@ achievement(
               )
 )
 
-function all_zeus_objectives_complete(base_addr_resolver) {
+SOLO_ZEUS_MASKS = [0xc8755c3e, 0x001a5049, 0x280ec420, 0x4129204b, 0x5a81da50, 0x0c61c044]
+
+function all_zeus_objectives_complete(base_addr_resolver, masks=[]) {
     // Fourth word includes LOR_SAVEWORKERS (ID 120) and LOR_SAMPLE (ID 126).
-    masks = [0xc9755cbe, 0x801a5169, 0x2c4ec420, 0x4129204b, 0x5a81da50, 0x2c61c046]
+    if (length(masks) == 0) {
+        masks = [0xc9755cbe, 0x801a5169, 0x2c4ec420, 0x4129204b, 0x5a81da50, 0x2c61c046]
+    }
 
     complete = always_true()
     for offset in range(0, 5) {
@@ -615,22 +634,19 @@ function all_zeus_objectives_complete(base_addr_resolver) {
 }
 
 achievement(
-    title = "Zeus Declassified",
-    description = "Unlock all the Zeus Files",
+    title = "Zeus Partially Declassified",
+    description = "Unlock all of the Zeus Files that can be unlocked solo",
     points = 5,
     type = TYPE_NORMAL,
     trigger = is_scene(SCENE_IN_MISSION) &&
               prev(is_scene(SCENE_IN_MISSION)) &&
               player_index == prev(player_index) &&
               player_stats_ptr == prev(player_stats_ptr) &&
-              dword(player_stats_ptr + 0xad0) == prev(dword(player_stats_ptr + 0xad0)) &&
               dword(player_stats_ptr + 0xaf0) == prev(dword(player_stats_ptr + 0xaf0)) &&
-              all_zeus_objectives_complete(dword) &&
-              medal_state(MEDAL_HOMELAND_SECURITY) != 0 &&
+              all_zeus_objectives_complete(dword, SOLO_ZEUS_MASKS) &&
               omega_complete() &&
               (
-                  !all_zeus_objectives_complete(addr => prev(dword(addr))) ||
-                  prev(medal_state(MEDAL_HOMELAND_SECURITY)) == 0 ||
+                  !all_zeus_objectives_complete(addr => prev(dword(addr)), SOLO_ZEUS_MASKS) ||
                   !prev(omega_complete())
               )
 )
@@ -906,6 +922,41 @@ achievement_bythebook(M_MYANMAR, 10)
 achievement_bythebook(M_ZURICH, 10)
 achievement_bythebook(M_MONTENEGRO, 10)
 achievement_bythebook(M_UKRAINE, 10)
+
+// Multiplayer set
+// Leave unconfigured until RetroAchievements assigns the subset its own game ID.
+// Zero disables this set's generation; Base achievements remain available for testing.
+MULTIPLAYER_GAME_ID = 0
+if (MULTIPLAYER_GAME_ID != 0) {
+    multiplayer_set = achievement_set("Multiplayer", type="SPECIALTY", game_id=MULTIPLAYER_GAME_ID)
+
+    achievement_rank(RANK_T4, "Top Brass", 5, set=multiplayer_set)
+    achievement_award(AWARD_SRATINGS, "One of the Elite", 5, set=multiplayer_set)
+    achievement_award(AWARD_COMMENDATIONS, "Permanent Record", 5, set=multiplayer_set)
+    achievement_award(AWARD_MEDALS, "Beyond the Call", 5, set=multiplayer_set)
+
+    achievement(
+        title = "Zeus Declassified",
+        description = "Unlock all the Zeus Files",
+        points = 5,
+        type = TYPE_NORMAL,
+        set = multiplayer_set,
+        trigger = is_scene(SCENE_IN_MISSION) &&
+                  prev(is_scene(SCENE_IN_MISSION)) &&
+                  player_index == prev(player_index) &&
+                  player_stats_ptr == prev(player_stats_ptr) &&
+                  dword(player_stats_ptr + 0xad0) == prev(dword(player_stats_ptr + 0xad0)) &&
+                  dword(player_stats_ptr + 0xaf0) == prev(dword(player_stats_ptr + 0xaf0)) &&
+                  all_zeus_objectives_complete(dword) &&
+                  medal_state(MEDAL_HOMELAND_SECURITY) != 0 &&
+                  omega_complete() &&
+                  (
+                      !all_zeus_objectives_complete(addr => prev(dword(addr))) ||
+                      prev(medal_state(MEDAL_HOMELAND_SECURITY)) == 0 ||
+                      !prev(omega_complete())
+                  )
+    )
+}
 
 RPMissions = {
     M_CARTHAGE1: "Carthage: Quarantine Zone",
