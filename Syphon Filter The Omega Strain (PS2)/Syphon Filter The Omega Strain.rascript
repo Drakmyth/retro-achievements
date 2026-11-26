@@ -1022,6 +1022,23 @@ leaderboard(
     lower_is_better = false
 )
 
+leaderboard(
+    title = "Solo Time Remaining: Mainframe Access",
+    description = "Access the mainframe computer and plant the virus in Zurich while playing solo. Time remaining in seconds, to one decimal place.",
+    start = is_mission(M_ZURICH) &&
+            is_scene(SCENE_IN_MISSION) &&
+            is_singleplayer() &&
+            mission_ptr == prev(mission_ptr) &&
+            objective_status(0) == OBJ_COMPLETE &&
+            prev(objective_status(0)) == OBJ_INCOMPLETE &&
+            prev(global_timer_deadline()) > mission_timer(),
+    cancel = always_false(),
+    submit = always_true(),
+    value = (prev(global_timer_deadline()) - mission_timer()) * 10,
+    format = "FIXED1",
+    lower_is_better = false
+)
+
 // Multiplayer set
 // Leave unconfigured until RetroAchievements assigns the subset its own game ID.
 // Zero disables this set's generation; Base achievements remain available for testing.
