@@ -551,30 +551,30 @@ achievement_unlock_bonus(M_MONTENEGRO, "Logan's Shadow", 10)
 achievement_mission(M_MONTENEGRO, "One Last Gamble", 5, TYPE_NORMAL)
 achievement_mission(M_UKRAINE, "For the Cause!", 25, TYPE_WIN)
 
-achievement_rank(RANK_R3, "Star Recruit", 5)
+achievement_rank(RANK_R3, "Star Recruit", 2)
 achievement_rank(RANK_O9, "Officer's Club", 5)
-achievement_rank(RANK_C6, "Command Performance", 5)
+achievement_rank(RANK_C6, "Command Performance", 10)
 
 achievement_rating(RATING_KILLS, TIER1, 5)
 achievement_rating(RATING_KILLS, TIER2, 5)
 achievement_rating(RATING_KILLS, TIER3, 5)
-achievement_rating(RATING_KILLS, TIER4, 5)
+achievement_rating(RATING_KILLS, TIER4, 10)
 achievement_rating(RATING_KNIVES, TIER1, 5)
 achievement_rating(RATING_KNIVES, TIER2, 5)
 achievement_rating(RATING_KNIVES, TIER3, 5)
-achievement_rating(RATING_KNIVES, TIER4, 5)
+achievement_rating(RATING_KNIVES, TIER4, 10)
 achievement_rating(RATING_HEADSHOTS, TIER1, 5)
 achievement_rating(RATING_HEADSHOTS, TIER2, 5)
 achievement_rating(RATING_HEADSHOTS, TIER3, 5)
-achievement_rating(RATING_HEADSHOTS, TIER4, 5)
+achievement_rating(RATING_HEADSHOTS, TIER4, 10)
 achievement_rating(RATING_NON_LETHAL, TIER1, 5)
 achievement_rating(RATING_NON_LETHAL, TIER2, 5)
 achievement_rating(RATING_NON_LETHAL, TIER3, 5)
-achievement_rating(RATING_NON_LETHAL, TIER4, 5)
+achievement_rating(RATING_NON_LETHAL, TIER4, 10)
 achievement_rating(RATING_EXPLOSIVES, TIER1, 5)
 achievement_rating(RATING_EXPLOSIVES, TIER2, 5)
 achievement_rating(RATING_EXPLOSIVES, TIER3, 5)
-achievement_rating(RATING_EXPLOSIVES, TIER4, 5)
+achievement_rating(RATING_EXPLOSIVES, TIER4, 10)
 
 // Ordinary solo collections exclude team objectives, including the CARTHAGE3 SWAT rescue.
 achievement_award(AWARD_SRATINGS, "Almost One of the Elite", 5, indices=[0, 2, 3, 6, 7])
@@ -595,7 +595,7 @@ function cure_was_incomplete() => prev(num_complete_omega() < 10) || !prev(omega
 achievement(
     title = "The Cure Is Working",
     description = "Cure the Omega Strain",
-    points = 5,
+    points = 25,
     type = TYPE_NORMAL,
     trigger = can_earn_cure() &&
               (
@@ -636,7 +636,7 @@ function all_zeus_objectives_complete(base_addr_resolver, masks=[]) {
 achievement(
     title = "Zeus Partially Declassified",
     description = "Unlock all of the Zeus Files that can be unlocked solo",
-    points = 5,
+    points = 10,
     type = TYPE_NORMAL,
     trigger = is_scene(SCENE_IN_MISSION) &&
               prev(is_scene(SCENE_IN_MISSION)) &&
@@ -669,7 +669,7 @@ function no_failed_pinnacle_requirements() {
 achievement(
     title = "The Pinnacle Challenge",
     description = "Complete any mission solo under par with at least 25 kills including at least 5 knife kills, 5 headshots, 5 non-lethal takedowns, 5 explosives kills, and maintaining marksmanship and efficiency scores of at least 50%",
-    points = 5,
+    points = 10,
     type = TYPE_NORMAL,
     trigger = is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
               trigger_when(on_mission_success()) &&
@@ -686,7 +686,7 @@ function on_objective_revealed(index) {
 achievement(
     title = "Need to Know",
     description = "Discover a hidden objective",
-    points = 5,
+    points = 1,
     type = TYPE_NORMAL,
     trigger = is_scene(SCENE_IN_MISSION) &&
               any_of(M_HIDDEN_OBJ, mission =>
@@ -700,7 +700,7 @@ achievement(
 achievement(
     title = "Know When to Let Go",
     description = "Incapacitate a target with a taser without killing them",
-    points = 5,
+    points = 2,
     type = TYPE_NORMAL,
     trigger = is_scene(SCENE_IN_MISSION) &&
               taser_has_target() &&
@@ -731,7 +731,7 @@ achievement(
 achievement(
     title = "Team Objective?",
     description = "Rescue the SWAT officers in CARTHAGE3 while playing solo",
-    points = 5,
+    points = 25,
     type = TYPE_NORMAL,
     trigger = is_scene(SCENE_IN_MISSION) &&
               is_mission(M_CARTHAGE3) &&
@@ -744,7 +744,7 @@ achievement(
 achievement(
     title = "Nice and Quiet",
     description = "Kill all 16 targets and complete the mission in ITALY",
-    points = 5,
+    points = 10,
     type = TYPE_NORMAL,
     trigger = is_mission(M_ITALY) &&
               is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
@@ -776,7 +776,7 @@ achievement(
 achievement(
     title = "Keep to the Shadows",
     description = "Kill all 23 targets and complete the mission in KYRGSTAN",
-    points = 5,
+    points = 10,
     type = TYPE_NORMAL,
     trigger = is_mission(M_KYRGYSTAN) &&
               is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
@@ -791,7 +791,7 @@ achievement(
 achievement(
     title = "A Terrible Headache",
     description = "Complete CHECHNYA with all 25 targets incapacitated without using the Air Pistol",
-    points = 5,
+    points = 10,
     type = TYPE_NORMAL,
     trigger = is_mission(M_CHECHNYA) &&
               is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
@@ -826,7 +826,7 @@ achievement(
 achievement(
     title = "Draft Intelligence",
     description = "Drink from the secret beer keg in TOKYO",
-    points = 5,
+    points = 2,
     type = TYPE_NORMAL,
     trigger = is_mission(M_TOKYO) &&
               is_scene(SCENE_IN_MISSION) &&
@@ -839,7 +839,7 @@ achievement(
 achievement(
     title = "Handle With Care",
     description = "In MYANMAR, carry Imani's body from the crash site to the boat without dropping her while playing solo",
-    points = 5,
+    points = 10,
     type = TYPE_NORMAL,
     trigger = is_mission(M_MYANMAR) &&
               is_singleplayer() &&
@@ -875,7 +875,7 @@ achievement(
 achievement(
     title = "All Bets Are Off",
     description = "Complete MNTNEGR while maintaining stealth, firing no more than 16 shots, and killing every target with a headshot",
-    points = 5,
+    points = 10,
     type = TYPE_NORMAL,
     trigger = is_mission(M_MONTENEGRO) &&
               is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
@@ -904,7 +904,7 @@ achievement(
               helicopter_fixed() == 0
 )
 
-achievement_bythebook(M_TRAINING, 10)
+achievement_bythebook(M_TRAINING, 5)
 achievement_bythebook(M_CARTHAGE1, 10)
 achievement_bythebook(M_CARTHAGE2, 10)
 achievement_bythebook(M_CARTHAGE3, 10)
