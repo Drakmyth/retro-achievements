@@ -1031,7 +1031,8 @@ rp_game_mode = rich_presence_lookup("Mode", game_mode(), rp_modes)
 // Front-end choices precede the gameplay mode update. The choice alone is not a validity flag.
 rp_frontend_mode = byte(dword(0x4ffc04) + 0x30)
 rp_menu_mode = rich_presence_lookup("MenuMode", rp_frontend_mode, rp_modes)
-rp_menu_class = dword(dword(dword(dword(0x571fb0) + 0x2c) + 0x8))
+rp_ui_mgr_ptr = dword(0x571fb0)
+rp_menu_class = dword(dword(dword(rp_ui_mgr_ptr + 0x2c) + 0x8))
 
 // Shared profile/options screens can also be reached before mode selection.
 rp_no_mode_menus = [
@@ -1049,7 +1050,8 @@ rp_returning = is_scene(SCENE_SUMMARY) ||
                (is_scene(SCENE_LOADING_MENU) && byte(0x4ffba1) == SCENE_SUMMARY)
 
 // RP uses the first matching display: pre-selection exceptions precede the defaults.
-rp_no_mode = (is_scene(0x02) && __ornext(any_of(rp_no_mode_menus, menu => rp_menu_class == menu[1]))) ||
+rp_no_mode = (is_scene(0x02) && rp_ui_mgr_ptr != 0 && dword(rp_ui_mgr_ptr + 0x28) > 0 &&
+              __ornext(any_of(rp_no_mode_menus, menu => rp_menu_class == menu[1]))) ||
              (is_scene(SCENE_LOADING_MENU) && !rp_returning)
 rich_presence_conditional_display(rp_no_mode, "At IPCA Headquarters")
 
