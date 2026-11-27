@@ -385,7 +385,7 @@ function achievement_unlock_bonus(mission, title, points) {
         points = points,
         type = TYPE_NORMAL,
         trigger = is_scene(SCENE_IN_MISSION) &&
-                  prev(is_scene(SCENE_IN_MISSION)) &&
+                  current_scene() == prev(current_scene()) &&
                   player_index == prev(player_index) &&
                   player_stats_ptr == prev(player_stats_ptr) &&
                   mission_stats_ptr == prev(mission_stats_ptr) &&
@@ -412,7 +412,7 @@ function achievement_rank(rank, title, points, set=0) {
     description = "Reach Rank " + rank_code + " - " + rank_name + or_higher
 
     earning_context = is_scene(SCENE_IN_MISSION) &&
-                      prev(is_scene(SCENE_IN_MISSION)) &&
+                      current_scene() == prev(current_scene()) &&
                       player_index == prev(player_index) &&
                       player_stats_ptr == prev(player_stats_ptr) &&
                       rank_object_ptr != 0 &&
@@ -444,7 +444,7 @@ function achievement_rating(rating, tier) {
     description = ratings[rating][IDX_PREFIX] + ratings[rating][tier] + ratings[rating][IDX_SUFFIX]
 
     earning_context = is_scene(SCENE_IN_MISSION) &&
-                      prev(is_scene(SCENE_IN_MISSION)) &&
+                      current_scene() == prev(current_scene()) &&
                       player_index == prev(player_index) &&
                       player_stats_ptr == prev(player_stats_ptr)
 
@@ -484,7 +484,7 @@ function achievement_award(award, title, points, indices=[], set=0) {
 
     // All three award categories share mission-end processing before fade-out.
     earning_context = is_scene(SCENE_IN_MISSION) &&
-                      prev(is_scene(SCENE_IN_MISSION)) &&
+                      current_scene() == prev(current_scene()) &&
                       player_index == prev(player_index) &&
                       player_stats_ptr == prev(player_stats_ptr) &&
                       dword(player_stats_ptr + awards[award][IDX_ARRAY_OFFSET]) ==
@@ -591,7 +591,7 @@ achievement_award(AWARD_MEDALS, "Not Quite Beyond the Call", 5, indices=[0, 2, 7
 
 function can_earn_cure() {
     return is_scene(SCENE_IN_MISSION) &&
-           prev(is_scene(SCENE_IN_MISSION)) &&
+           current_scene() == prev(current_scene()) &&
            player_index == prev(player_index) &&
            player_stats_ptr == prev(player_stats_ptr) &&
            dword(player_stats_ptr + 0xaf0) == prev(dword(player_stats_ptr + 0xaf0)) &&
@@ -646,7 +646,7 @@ achievement(
     points = 10,
     type = TYPE_NORMAL,
     trigger = is_scene(SCENE_IN_MISSION) &&
-              prev(is_scene(SCENE_IN_MISSION)) &&
+              current_scene() == prev(current_scene()) &&
               player_index == prev(player_index) &&
               player_stats_ptr == prev(player_stats_ptr) &&
               dword(player_stats_ptr + 0xaf0) == prev(dword(player_stats_ptr + 0xaf0)) &&
@@ -999,7 +999,7 @@ if (MULTIPLAYER_GAME_ID != 0) {
         type = TYPE_NORMAL,
         set = multiplayer_set,
         trigger = is_scene(SCENE_IN_MISSION) &&
-                  prev(is_scene(SCENE_IN_MISSION)) &&
+                  current_scene() == prev(current_scene()) &&
                   player_index == prev(player_index) &&
                   player_stats_ptr == prev(player_stats_ptr) &&
                   dword(player_stats_ptr + 0xad0) == prev(dword(player_stats_ptr + 0xad0)) &&
