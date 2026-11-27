@@ -226,6 +226,7 @@ GOBJ_IMANI = 0x180809
 player_mgr_ptr = dword(0x4ffc0c)
 player_ptr = dword(player_mgr_ptr + 0x30)
 player_index = dword(0x4ffd28)
+// RAIntegration 1.5.0 treats the scaled index as a pointer, falsely reporting a missing note for offset 0x4ffd18.
 player_stats_ptr = dword(0x4ffd18 + (player_index * 4))
 mission_ptr = dword(0x4ffc2c)
 mission_stats_ptr = dword(player_stats_ptr + 0xcc)
