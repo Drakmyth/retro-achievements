@@ -846,7 +846,7 @@ achievement(
 )
 
 achievement(
-    title = "Handle With Care",
+    title = "Handle with Care",
     description = "In MYANMAR, carry Imani's body from the crash site to the boat without dropping her while playing solo",
     points = 10,
     type = TYPE_NORMAL,
