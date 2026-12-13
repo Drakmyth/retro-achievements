@@ -1042,8 +1042,7 @@ rp_no_mode_menus = [
     ["AgentSave", 0x4dd3a0],
     ["AgentLoad", 0x4dd400],
     ["GameOptions", 0x4dd580],
-    ["OnlineOfflineSelect", 0x4dd6b0],
-    ["AgentModify", 0x4de920]
+    ["OnlineOfflineSelect", 0x4dd6b0]
 ]
 rp_rank_valid = player_index < 4 && player_stats_ptr != 0 && rank_object_ptr != 0 && player_rank() <= RANK_T4
 // Summary exit records 0x14 in the game's previous-scene byte, not the previous frame.
