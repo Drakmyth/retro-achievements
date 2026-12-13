@@ -976,7 +976,7 @@ countdowns = [
     // Mission, objective, title, description, allow grace
     [M_CARTHAGE2, 0, "Water Supply Contamination", "Stop all three ALA from contaminating the water supply in Carthage's Warehouse District", false],
     [M_TRAINING,  5, "Shooting Gallery",           "Shoot all targets in Training's advanced shooting gallery", true],
-    [M_YEMEN2,    0, "Security Room Guards",       "Eliminate all security room guards in Taherir Palace", false],
+    [M_YEMEN2,    0, "Security Room Guards",       "Eliminate all security room guards in Yemen's Taherir Palace", false],
     [M_ZURICH,    0, "Mainframe Access",           "Access the mainframe computer and plant the virus in Zurich", false]
 ]
 for event in countdowns {
