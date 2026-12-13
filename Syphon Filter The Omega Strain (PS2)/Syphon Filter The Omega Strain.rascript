@@ -774,6 +774,7 @@ achievement(
     trigger = is_mission(M_BELARUS1) &&
               is_scene(SCENE_IN_MISSION) &&
               workers_dead() == 0 &&
+              never(!is_mission(M_BELARUS1) || !is_scene(SCENE_IN_MISSION)) &&
               trigger_when(once(workers_started_despawning()) && workers_saved() >= 7) &&
               disable_when(
                   repeated(30, workers_saved() > 0 && workers_saved() < 7),
