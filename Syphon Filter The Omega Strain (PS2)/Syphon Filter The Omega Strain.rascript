@@ -929,7 +929,7 @@ function leaderboard_solo_mission(mission) {
 
     leaderboard(
         title = "Solo Mission Time: " + mission_location(mission),
-        description = "Complete all solo objectives in " + mission_name(mission) + " and finish as quickly as possible. No par-time limit.",
+        description = "Complete all solo objectives in " + mission_name(mission) + " and finish as quickly as possible.",
         start = qualifying_finish,
         cancel = always_false(),
         submit = qualifying_finish,
