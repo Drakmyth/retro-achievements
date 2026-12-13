@@ -854,7 +854,8 @@ achievement(
               is_singleplayer() &&
               is_scene(SCENE_IN_MISSION) &&
               never(!is_mission(M_MYANMAR) || !is_scene(SCENE_IN_MISSION)) &&
-              trigger_when(carried_body_ptr() != 0 && carrying_imani() && imani_in_end_box()) &&
+              trigger_when(carried_body_ptr() != 0 && carrying_imani() &&
+                           imani_in_end_box() && !prev(imani_in_end_box())) &&
               disable_when(
                   once(carrying_imani()) && !carrying_imani(),
                   until = !is_mission(M_MYANMAR) || !is_scene(SCENE_IN_MISSION)
