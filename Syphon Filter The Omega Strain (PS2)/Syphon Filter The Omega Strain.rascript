@@ -956,7 +956,7 @@ function leaderboard_countdown(mission, objective, title, description, allow_gra
 
     leaderboard(
         title = "Solo Time Remaining: " + title,
-        description = description + " while playing solo. Time remaining in seconds, to one decimal place.",
+        description = description + " while playing solo.",
         start = is_mission(mission) &&
                 is_scene(SCENE_IN_MISSION) &&
                 is_singleplayer() &&
