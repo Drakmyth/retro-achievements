@@ -382,7 +382,7 @@ function achievement_mission(mission, title, points, type=TYPE_PROGRESSION) {
 function achievement_unlock_bonus(mission, title, points) {
     achievement(
         title = title,
-        description = "Unlock the " + mission_name(mission) + " bonus mission",
+        description = "Unlock the " + missions[mission][IDX_SLUG] + " bonus mission",
         points = points,
         type = TYPE_NORMAL,
         trigger = is_scene(SCENE_IN_MISSION) &&
@@ -535,7 +535,7 @@ function achievement_by_the_book(mission, points) {
     description = "Complete all " + solo_obj_count + obj_type + " objectives" + game_mode + " in " + slug + " in under " + par + ":00 with full health, no deaths, and no collateral damage"
     
     achievement(
-        title = "By the Book: " + missions[mission][IDX_TITLE_SLUG],
+        title = "By the Book: " + mission_location(mission),
         description = description,
         points = points,
         type = TYPE_NORMAL,
