@@ -524,15 +524,15 @@ function achievement_by_the_book(mission, points) {
         solo_obj_count = obj_count - 1
     }
     
-    game_mode = ""
+    objective = "Complete all "
     if (array_contains(M_MULTIPLAYER, mission)) {
-        game_mode = " solo"
+        objective = "While playing solo, complete all "
     }
     
     par = missions[mission][IDX_PAR]
     slug = missions[mission][IDX_SLUG]
     
-    description = "Complete all " + solo_obj_count + obj_type + " objectives" + game_mode + " in " + slug + " in under " + par + ":00 with full health, no deaths, and no collateral damage"
+    description = objective + solo_obj_count + obj_type + " objectives in " + slug + " in under " + par + ":00 with full health, no deaths, and no collateral damage"
     
     achievement(
         title = "By the Book: " + mission_location(mission),
@@ -709,7 +709,7 @@ function all_weapon_slots_empty() => all_of(SLOT_WEAPONS, slot => player_weapon_
 
 achievement(
     title = "On-Site Procurement",
-    description = "Complete any mission other than TRAINING under par with an empty initial loadout while playing solo",
+    description = "While playing solo, complete any mission other than TRAINING under par with an empty initial loadout",
     points = 5,
     type = TYPE_NORMAL,
     trigger = never(!is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT])) &&
