@@ -726,7 +726,7 @@ achievement(
 
 achievement(
     title = "The Pinnacle Challenge",
-    description = "Complete any mission solo under par with at least 25 kills including at least 5 knife kills, 5 headshots, 5 non-lethal takedowns, 5 explosives kills, and maintaining marksmanship and efficiency scores of at least 50%",
+    description = "Finish any mission under par without failing an objective while playing solo. Get 25 or more kills, at least 5 each of knife kills, headshots, explosive kills, and non-lethal takedowns, and 50% or higher marksmanship and efficiency",
     points = 10,
     type = TYPE_NORMAL,
     trigger = is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
