@@ -674,18 +674,6 @@ function meets_pinnacle_requirements() {
     )
 }
 
-achievement(
-    title = "The Pinnacle Challenge",
-    description = "Complete any mission solo under par with at least 25 kills including at least 5 knife kills, 5 headshots, 5 non-lethal takedowns, 5 explosives kills, and maintaining marksmanship and efficiency scores of at least 50%",
-    points = 10,
-    type = TYPE_NORMAL,
-    trigger = is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
-              trigger_when(on_par_qualified()) &&
-              is_mission_end_state(END_SUCCESS) &&
-              is_singleplayer() &&
-              meets_pinnacle_requirements()
-)
-
 function on_objective_revealed(index) {
     return objective_visible(index) == 0x01 &&
            prev(objective_visible(index)) == 0x00
@@ -734,6 +722,18 @@ achievement(
                   all_weapon_slots_empty()
               ) &&
               any_of(range(M_CARTHAGE1, M_UKRAINE), mission => is_under_par(mission))
+)
+
+achievement(
+    title = "The Pinnacle Challenge",
+    description = "Complete any mission solo under par with at least 25 kills including at least 5 knife kills, 5 headshots, 5 non-lethal takedowns, 5 explosives kills, and maintaining marksmanship and efficiency scores of at least 50%",
+    points = 10,
+    type = TYPE_NORMAL,
+    trigger = is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
+              trigger_when(on_par_qualified()) &&
+              is_mission_end_state(END_SUCCESS) &&
+              is_singleplayer() &&
+              meets_pinnacle_requirements()
 )
 
 achievement(
@@ -987,8 +987,8 @@ function leaderboard_countdown(mission, objective, title, description, allow_gra
 
 countdowns = [
     // Mission, objective, title, description, allow grace
-    [M_CARTHAGE2, 0, "Water Supply Contamination", "Stop all three ALA from contaminating the water supply", false],
     [M_TRAINING,  5, "Shooting Gallery",           "shoot all the targets in the advanced shooting gallery", true],
+    [M_CARTHAGE2, 0, "Water Supply Contamination", "Stop all three ALA from contaminating the water supply", false],
     [M_YEMEN2,    0, "Security Room Guards",       "Eliminate all security room guards", false],
     [M_ZURICH,    0, "Mainframe Access",           "Access the mainframe computer and plant the virus", false]
 ]
