@@ -920,6 +920,11 @@ for mission in M_ALL {
     achievement_by_the_book(mission, points)
 }
 
+function leaderboard_solo_qualifier(mission) {
+    if (array_contains(M_MULTIPLAYER, mission)) return " while playing solo"
+    return ""
+}
+
 function leaderboard_solo_mission(mission) {
     qualifying_finish = is_mission(mission) &&
                         is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT]) &&
@@ -931,7 +936,7 @@ function leaderboard_solo_mission(mission) {
 
     leaderboard(
         title = "Solo Mission Time: " + mission_location(mission),
-        description = "Complete all objectives in " + missions[mission][IDX_SLUG] + " while playing solo and finish as quickly as possible.",
+        description = "Complete all objectives in " + missions[mission][IDX_SLUG] + leaderboard_solo_qualifier(mission) + " and finish as quickly as possible.",
         start = qualifying_finish,
         cancel = always_false(),
         submit = qualifying_finish,
@@ -958,7 +963,7 @@ function leaderboard_countdown(mission, objective, title, description, allow_gra
 
     leaderboard(
         title = "Solo Time Remaining: " + title,
-        description = description + " in " + missions[mission][IDX_SLUG] + " as quickly as possible while playing solo.",
+        description = description + " in " + missions[mission][IDX_SLUG] + " as quickly as possible" + leaderboard_solo_qualifier(mission) + ".",
         start = is_mission(mission) &&
                 is_scene(SCENE_IN_MISSION) &&
                 is_singleplayer() &&
