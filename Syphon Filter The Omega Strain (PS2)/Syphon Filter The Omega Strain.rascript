@@ -370,7 +370,7 @@ function achievement_mission(mission, title, points, type=TYPE_PROGRESSION) {
 
     achievement(
         title = title,
-        description = "Complete the " + mission_name(mission) + bonus + " mission",
+        description = "Complete the " + mission_name(mission) + " (" + missions[mission][IDX_SLUG] + ")" + bonus + " mission",
         points = points,
         type = type,
         trigger = is_mission(mission) &&
@@ -931,7 +931,7 @@ function leaderboard_solo_mission(mission) {
 
     leaderboard(
         title = "Solo Mission Time: " + mission_location(mission),
-        description = "Complete all solo objectives in " + mission_name(mission) + " (" + missions[mission][IDX_SLUG] + ") and finish as quickly as possible.",
+        description = "Complete all objectives in " + missions[mission][IDX_SLUG] + " while playing solo and finish as quickly as possible.",
         start = qualifying_finish,
         cancel = always_false(),
         submit = qualifying_finish,
