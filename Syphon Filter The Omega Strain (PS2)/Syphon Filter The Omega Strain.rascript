@@ -958,7 +958,7 @@ function leaderboard_countdown(mission, objective, title, description, allow_gra
 
     leaderboard(
         title = "Solo Time Remaining: " + title,
-        description = description + " as quickly as possible while playing solo.",
+        description = description + " in " + missions[mission][IDX_SLUG] + " as quickly as possible while playing solo.",
         start = is_mission(mission) &&
                 is_scene(SCENE_IN_MISSION) &&
                 is_singleplayer() &&
@@ -976,10 +976,10 @@ function leaderboard_countdown(mission, objective, title, description, allow_gra
 
 countdowns = [
     // Mission, objective, title, description, allow grace
-    [M_CARTHAGE2, 0, "Water Supply Contamination", "Stop all three ALA from contaminating the water supply in Carthage's Warehouse District", false],
-    [M_TRAINING,  5, "Shooting Gallery",           "Shoot all targets in Training's advanced shooting gallery", true],
-    [M_YEMEN2,    0, "Security Room Guards",       "Eliminate all security room guards in Yemen's Taherir Palace", false],
-    [M_ZURICH,    0, "Mainframe Access",           "Access the mainframe computer and plant the virus in Zurich", false]
+    [M_CARTHAGE2, 0, "Water Supply Contamination", "Stop all three ALA from contaminating the water supply", false],
+    [M_TRAINING,  5, "Shooting Gallery",           "Shoot all advanced shooting gallery targets", true],
+    [M_YEMEN2,    0, "Security Room Guards",       "Eliminate all security room guards", false],
+    [M_ZURICH,    0, "Mainframe Access",           "Access the mainframe computer and plant the virus", false]
 ]
 for event in countdowns {
     leaderboard_countdown(event[0], event[1], event[2], event[3], event[4])
