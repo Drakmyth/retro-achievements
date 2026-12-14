@@ -936,7 +936,7 @@ function leaderboard_solo_mission(mission) {
 
     leaderboard(
         title = "Solo Mission Time: " + mission_location(mission),
-        description = "Complete all objectives in " + missions[mission][IDX_SLUG] + leaderboard_solo_qualifier(mission) + " and finish as quickly as possible.",
+        description = "Complete all objectives in " + missions[mission][IDX_SLUG] + leaderboard_solo_qualifier(mission) + " and finish as quickly as possible",
         start = qualifying_finish,
         cancel = always_false(),
         submit = qualifying_finish,
@@ -961,9 +961,15 @@ function leaderboard_countdown(mission, objective, title, description, allow_gra
         deadline_minimum = 0
     }
 
+    slug = missions[mission][IDX_SLUG]
+    objective_description = description + " in " + slug
+    if (mission == M_TRAINING) {
+        objective_description = "In " + slug + ", " + description
+    }
+
     leaderboard(
         title = "Solo Time Remaining: " + title,
-        description = description + " in " + missions[mission][IDX_SLUG] + " as quickly as possible" + leaderboard_solo_qualifier(mission) + ".",
+        description = objective_description + " as quickly as possible" + leaderboard_solo_qualifier(mission),
         start = is_mission(mission) &&
                 is_scene(SCENE_IN_MISSION) &&
                 is_singleplayer() &&
@@ -982,7 +988,7 @@ function leaderboard_countdown(mission, objective, title, description, allow_gra
 countdowns = [
     // Mission, objective, title, description, allow grace
     [M_CARTHAGE2, 0, "Water Supply Contamination", "Stop all three ALA from contaminating the water supply", false],
-    [M_TRAINING,  5, "Shooting Gallery",           "Shoot all advanced shooting gallery targets", true],
+    [M_TRAINING,  5, "Shooting Gallery",           "shoot all the targets in the advanced shooting gallery", true],
     [M_YEMEN2,    0, "Security Room Guards",       "Eliminate all security room guards", false],
     [M_ZURICH,    0, "Mainframe Access",           "Access the mainframe computer and plant the virus", false]
 ]
