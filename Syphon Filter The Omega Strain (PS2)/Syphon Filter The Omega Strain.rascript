@@ -709,7 +709,7 @@ function all_weapon_slots_empty() => all_of(SLOT_WEAPONS, slot => player_weapon_
 
 achievement(
     title = "On-Site Procurement",
-    description = "Complete any mission other than TRAINING solo under par with an empty initial loadout",
+    description = "Complete any mission other than TRAINING under par with an empty initial loadout while playing solo",
     points = 5,
     type = TYPE_NORMAL,
     trigger = never(!is_scene_any_of([SCENE_IN_MISSION, SCENE_FADE_OUT])) &&
