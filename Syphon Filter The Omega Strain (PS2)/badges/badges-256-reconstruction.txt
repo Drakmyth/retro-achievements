@@ -55,7 +55,7 @@ Resolved layers:
 52 SoloCommendations <- e7892cb6ce68843c-386914f3a372f7f3-00002693.png
 53 TeamRatings <- f25271fe4535d47c-cc6500cb9401d724-00002693.png
 54 SoloRatings <- 446be4a2e0b84bcd-3ecc1cd4f6373894-00002693.png
-55 FrameOverlay <- manually recreated using the structure of 787f10c1866ee16a-edf1aae22be18953-00001994.png and a dark blue UI palette
+55 FrameOverlay <- manually recreated using the structure of 787f10c1866ee16a-edf1aae22be18953-00001994.png, a dark blue UI palette, and an 8-pixel border
 56 BTBOmega <- 4b4d07cb77f2fb95-14dfb35ecd8358e4-00002693.png
 57 TeamIcon <- dcc83f83ccd9e39f-a3c0589395eb8018-00001993.png
 58 SoloIcon <- 65efcc35e37c757b-e80b13fe72343a67-00001993.png
