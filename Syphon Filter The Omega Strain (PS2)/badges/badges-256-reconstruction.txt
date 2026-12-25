@@ -1,15 +1,15 @@
 Source-only 256x256 reconstruction. No pixels were enlarged from badges.ase.
 Resolved layers:
-00 Background <- two 256x256 copies of fb82bd1a5d1f90a4-dd399e9240d528c7-00001dd3.png, one rotated 180 degrees, composited over opaque #2c4252
-01 OmegaCure <- 42071689692a8af5-2095b985a7e30849-00002693.png
+00 Background <- two 256x256 copies of fb82bd1a5d1f90a4-dd399e9240d528c7-00001dd3.png, one rotated 180 degrees, composited over opaque #233a4c sampled from 4442a264620500b8-833b5bbff3fabe41-00002213.png
+01 OmegaCure <- upper-left 640x480 crop of 42071689692a8af5-2095b985a7e30849-00002693.png scaled to 256x256
 02 RankShadow <- 1ab71700573bc638-d757032e3b5cb64e-00001dd3.png
 03 RankC6 <- 1ab71700573bc638-d757032e3b5cb64e-00001dd3.png
 04 RankO9 <- 7c50646b6c6488d-989efa064b6421a0-00001dd3.png
 05 RankR3 <- 745bfe917d60b53f-61d0bc0686b56c1c-00001dd3.png
-06 LevelUnlockMontenegro <- 610f14834d65ef3d-7b9311be76ccb3c2-00002693.png
-07 LevelUnlockChechnya <- a9f508f5c1df6e48-95af6277d9aa7531-00002693.png
-08 LevelUnlockKyrgystan <- be7ac4ee61bf01e9-c9847d387a3785cb-00002693.png
-09 LevelUnlockItaly <- da118a03b45ed1b9-6f69598ad54135c0-00002693.png
+06 LevelUnlockMontenegro <- upper-left 640x480 crop of 610f14834d65ef3d-7b9311be76ccb3c2-00002693.png scaled to 256x256
+07 LevelUnlockChechnya <- upper-left 640x480 crop of a9f508f5c1df6e48-95af6277d9aa7531-00002693.png scaled to 256x256
+08 LevelUnlockKyrgystan <- upper-left 640x480 crop of be7ac4ee61bf01e9-c9847d387a3785cb-00002693.png scaled to 256x256
+09 LevelUnlockItaly <- upper-left 640x480 crop of da118a03b45ed1b9-6f69598ad54135c0-00002693.png scaled to 256x256
 10 LevelUkraine <- 59f6eee6956b3df3-f6caeca3083e3a94-00002213.png
 11 LevelMontenegro <- f7d66b2d000df74-468a978c21015056-00002213.png
 12 LevelZurich <- e51ca3291046ee9d-1238e71a91cf43a6-00002213.png
@@ -48,16 +48,16 @@ Resolved layers:
 45 CombatPatch900 <- 25d997236d8f8738-95f2f2550e0ec5bf-00001dd3.png
 46 CombatPatch600 <- ff8891ffe3aa9551-8dac9dca09e358b6-00001dd3.png
 47 CombatPatch300 <- 1fcaf1a74d88d48b-f2ecf7ce7e7e31cb-00001dd3.png
-48 PartialZeus <- c31ceccdac0bdb30-5d242abf5903819d-00002693.png
-49 TeamMedals <- eed3a370c48c7c99-15d61fc7d9ab35c5-00002693.png
-50 SoloMedals <- 23fe21d99048065c-3561dd467eb136c5-00002693.png
-51 TeamCommendations <- e93339591abb08a-41bf65e2c924bc21-00002693.png
-52 SoloCommendations <- e7892cb6ce68843c-386914f3a372f7f3-00002693.png
-53 TeamRatings <- f25271fe4535d47c-cc6500cb9401d724-00002693.png
-54 SoloRatings <- 446be4a2e0b84bcd-3ecc1cd4f6373894-00002693.png
-55 FrameOverlay <- manually recreated using the structure of 787f10c1866ee16a-edf1aae22be18953-00001994.png, a dark blue UI palette, and an 8-pixel border
-56 BTBOmega <- 4b4d07cb77f2fb95-14dfb35ecd8358e4-00002693.png
-57 TeamIcon <- dcc83f83ccd9e39f-a3c0589395eb8018-00001993.png
-58 SoloIcon <- 65efcc35e37c757b-e80b13fe72343a67-00001993.png
+48 PartialZeus <- upper-left 640x480 crop of c31ceccdac0bdb30-5d242abf5903819d-00002693.png scaled to 256x256
+49 TeamMedals <- upper-left 640x480 crop of eed3a370c48c7c99-15d61fc7d9ab35c5-00002693.png scaled to 256x256
+50 SoloMedals <- upper-left 640x480 crop of 23fe21d99048065c-3561dd467eb136c5-00002693.png scaled to 256x256
+51 TeamCommendations <- upper-left 640x480 crop of e93339591abb08a-41bf65e2c924bc21-00002693.png scaled to 256x256
+52 SoloCommendations <- upper-left 640x480 crop of e7892cb6ce68843c-386914f3a372f7f3-00002693.png scaled to 256x256
+53 TeamRatings <- upper-left 640x480 crop of 8f0d29bf1dace1a5-bbc2b8520b8e94ae-00002693.png scaled to 256x256
+54 SoloRatings <- upper-left 640x480 crop of 446be4a2e0b84bcd-3ecc1cd4f6373894-00002693.png scaled to 256x256
+55 FrameOverlay <- solid dark blue fill with two unscaled upper-left 256x256 crops of 33ec0eb6a7e17ab1-ce45ed43bd6c9643-00002653.png, one rotated 180 degrees, plus an 8-pixel border
+56 BTBOmega <- perspective-corrected and cleaned Omega extracted from 4b4d07cb77f2fb95-14dfb35ecd8358e4-00002693.png
+57 TeamIcon <- dcc83f83ccd9e39f-a3c0589395eb8018-00001993.png at exact 4x reference placement
+58 SoloIcon <- 859e6c6b6bafcb70-368416289645cd1a-00001994.png at 192x192 and (112, 100)
 
 All 59 layers are resolved.
