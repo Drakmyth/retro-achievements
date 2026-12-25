@@ -1,6 +1,6 @@
 Source-only 256x256 reconstruction. No pixels were enlarged from badges.ase.
 Resolved layers:
-00 Background <- fb82bd1a5d1f90a4-dd399e9240d528c7-00001dd3.png
+00 Background <- two copies of fb82bd1a5d1f90a4-dd399e9240d528c7-00001dd3.png, one rotated 180 degrees, composited over opaque #071521
 01 OmegaCure <- 42071689692a8af5-2095b985a7e30849-00002693.png
 02 RankShadow <- 1ab71700573bc638-d757032e3b5cb64e-00001dd3.png
 03 RankC6 <- 1ab71700573bc638-d757032e3b5cb64e-00001dd3.png
