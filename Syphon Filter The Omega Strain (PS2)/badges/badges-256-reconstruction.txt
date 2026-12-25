@@ -6,10 +6,11 @@ Resolved layers:
 03 RankC6 <- 1ab71700573bc638-d757032e3b5cb64e-00001dd3.png
 04 RankO9 <- 7c50646b6c6488d-989efa064b6421a0-00001dd3.png
 05 RankR3 <- 745bfe917d60b53f-61d0bc0686b56c1c-00001dd3.png
-06 LevelUnlockMontenegro <- upper-left 640x480 crop of 610f14834d65ef3d-7b9311be76ccb3c2-00002693.png scaled to 256x256
-07 LevelUnlockChechnya <- upper-left 640x480 crop of a9f508f5c1df6e48-95af6277d9aa7531-00002693.png scaled to 256x256
-08 LevelUnlockKyrgystan <- upper-left 640x480 crop of be7ac4ee61bf01e9-c9847d387a3785cb-00002693.png scaled to 256x256
-09 LevelUnlockItaly <- upper-left 640x480 crop of da118a03b45ed1b9-6f69598ad54135c0-00002693.png scaled to 256x256
+LevelUnlock portraits: source close-ups near (206, 0), fitted to the framing of the 64x64 reference and rendered fully opaque at 256x256.
+06 LevelUnlockMontenegro <- 610f14834d65ef3d-7b9311be76ccb3c2-00002693.png
+07 LevelUnlockChechnya <- a9f508f5c1df6e48-95af6277d9aa7531-00002693.png
+08 LevelUnlockKyrgystan <- be7ac4ee61bf01e9-c9847d387a3785cb-00002693.png
+09 LevelUnlockItaly <- da118a03b45ed1b9-6f69598ad54135c0-00002693.png
 10 LevelUkraine <- 59f6eee6956b3df3-f6caeca3083e3a94-00002213.png
 11 LevelMontenegro <- f7d66b2d000df74-468a978c21015056-00002213.png
 12 LevelZurich <- e51ca3291046ee9d-1238e71a91cf43a6-00002213.png
