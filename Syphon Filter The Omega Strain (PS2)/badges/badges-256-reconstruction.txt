@@ -55,7 +55,7 @@ Resolved layers:
 52 SoloCommendations <- upper-left 640x480 crop of e7892cb6ce68843c-386914f3a372f7f3-00002693.png scaled to 256x256
 53 TeamRatings <- upper-left 640x480 crop of 8f0d29bf1dace1a5-bbc2b8520b8e94ae-00002693.png scaled to 256x256
 54 SoloRatings <- upper-left 640x480 crop of 446be4a2e0b84bcd-3ecc1cd4f6373894-00002693.png scaled to 256x256
-55 FrameOverlay <- solid dark blue fill with two unscaled upper-left 256x256 crops of 33ec0eb6a7e17ab1-ce45ed43bd6c9643-00002653.png, one rotated 180 degrees, plus an 8-pixel border
+55 FrameOverlay <- transparent-center UI frame with 8-pixel rails (2 pixels at export) and clipped corner accents, drawn using colors derived from 787f10c1866ee16a-edf1aae22be18953-00001994.png
 56 BTBOmega <- source-derived Omega silhouette from 4b4d07cb77f2fb95-14dfb35ecd8358e4-00002693.png with locally refined contours, solid #dcdcdc fill, and pixel-aligned foot shelves
 57 TeamIcon <- dcc83f83ccd9e39f-a3c0589395eb8018-00001993.png at exact 4x reference placement
 58 SoloIcon <- 859e6c6b6bafcb70-368416289645cd1a-00001994.png at 192x192 and (112, 100)
