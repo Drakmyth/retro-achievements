@@ -14,14 +14,21 @@ def records(data):
 
 def texture(data):
     version, kind, width, height, bits, psm = struct.unpack_from('<6H', data)
-    if version==5 and (bits,psm)==(32,0):
+    if version==5 and (bits,psm) in ((32,0),(24,1)):
         transfer,offset=struct.unpack_from('<II',data,0xd0)
-        assert (transfer>>28)==3 and (transfer&0xffff)*16==width*height*4 and offset==0
+        length=width*height*(bits//8)
+        assert width and height and (transfer>>28)==3 and (transfer&0xffff)*16==((length+15)&~15) and offset==0
         assert struct.unpack_from('<II',data,0xa0)==(width,height)
-        rgba=bytearray(data[0xe0:0xe0+width*height*4]);assert len(rgba)==width*height*4
-        for i in range(3,len(rgba),4):rgba[i]=min(255,rgba[i]*2)
+        assert (struct.unpack_from('<Q',data,0x80)[0]>>56)&63==psm
+        pixels=data[0xe0:0xe0+length];assert len(pixels)==length
+        if bits==24:
+            rgba=bytearray(b'\xff')*(width*height*4)
+            for channel in range(3):rgba[channel::4]=pixels[channel::3]
+        else:
+            rgba=bytearray(pixels)
+            for i in range(3,len(rgba),4):rgba[i]=min(255,rgba[i]*2)
         return width,height,bytes(rgba)
-    if version!=5 or kind not in (1,3,5,7) or (bits,psm) not in ((8,19),(4,20)) or width % 16 or height % 16:
+    if version!=5 or kind not in (1,3,5,7) or (bits,psm) not in ((8,19),(4,20)) or not width or not height:
         raise ValueError('Unsupported texture storage')
     end = 0x40 + struct.unpack_from('<I',data,0x38)[0]
     extra = struct.unpack_from('<I',data,0x1c)[0]
@@ -35,6 +42,12 @@ def texture(data):
     indices=data[start:start+length]; rgba=bytearray()
     upload_psm=(struct.unpack_from('<Q',data,0x100)[0]>>56)&63
     if upload_psm not in (0,psm):raise ValueError('Unsupported texture upload format')
+    linear=upload_psm==psm
+    if linear:
+        if (bits==4 and width%2) or struct.unpack_from('<II',data,0x120)!=(width,height):
+            raise ValueError('Unsupported dimensions for linear indexed upload')
+    elif width%16 or height%16:
+        raise ValueError('Unsupported dimensions for swizzled texture storage')
     multi_page=bits==4 and upload_psm==0 and max(width,height)>128
     if multi_page:
         upload_width,upload_height=struct.unpack_from('<II',data,0x120)
@@ -48,12 +61,12 @@ def texture(data):
         for x in range(width):
             swap=(((y+2)>>2)&1)*4
             row=(((y&~3)>>1)+(y&1))&7
-            if upload_psm==20 and bits==4:
+            if bits==8:
+                offset=y*width+x if linear else (y&~15)*width+(x&~15)*2+row*width*2+((x+swap)&7)*4+((y>>1)&1)+((x>>2)&2)
+                i=indices[offset]; i=(i&0xe7)|((i&8)<<1)|((i&16)>>1)
+            elif linear:
                 offset=y*width+x
                 i=(indices[offset//2]>>(4*(offset%2)))&15
-            elif bits==8:
-                offset=(y&~15)*width+(x&~15)*2+row*width*2+((x+swap)&7)*4+((y>>1)&1)+((x>>2)&2)
-                i=indices[offset]; i=(i&0xe7)|((i&8)<<1)|((i&16)>>1)
             else:
                 page=0
                 if multi_page:
