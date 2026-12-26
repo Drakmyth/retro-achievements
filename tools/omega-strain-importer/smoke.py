@@ -14,10 +14,12 @@ assert bpy.ops.import_scene.omega_strain_level(directory=str(level)) == {'FINISH
 root, = bpy.context.scene.collection.children
 terrain = root.children['Terrain']
 props = root.children['Placed props']
-assert len(terrain.children) >= 100
-assert len(props.children) >= 20
+assert terrain.children
 skies = root.children['Sky assets']
-assert any(not item.hide_render for item in skies.children)
+if level.name in {'TORONTO1', 'TOKYO', 'ZURICH'}:
+    assert len(terrain.children) >= 100
+    assert len(props.children) >= 20
+    assert any(not item.hide_render for item in skies.children)
 if level.name == 'TORONTO1':
     assert not skies.children['SKB_SKYBOX_00'].hide_render
     assert props.children['DOOR_SUBGATE'].objects[0].matrix_world.to_scale().length < 1.6

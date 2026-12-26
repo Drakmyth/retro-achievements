@@ -5,7 +5,7 @@ Blender 5.1 extension for *Syphon Filter: The Omega Strain* (NTSC-U, SCUS-97264)
 ## Install and use
 
 1. In Blender, open **Edit → Preferences → Get Extensions → Install from Disk** and choose the built extension ZIP.
-2. Choose **File → Import → Omega Strain Level (Folder)**, then open a mission folder, for example `E:\GAMEDATA\ZURICH`, and confirm. The importer finds `DATA.HOG`, `TEX.HOG`, `OBJECTS.HOG`, and `DATA.POP` inside it.
+2. Choose **File → Import → Omega Strain Level (Folder)**, open a mission folder such as `E:\GAMEDATA\ZURICH`, and confirm. The importer finds `DATA.HOG`, `TEX.HOG`, `OBJECTS.HOG`, and `DATA.POP` inside it. The status bar shows the current phase; press **Esc** to discard the unfinished import. Individual disc reads and large assets can still briefly pause the UI.
 3. The import adds a collection for the whole level without clearing the scene. Terrain, placed props, and skies are grouped separately. Set a camera and save the `.blend`; textures are packed into it.
 4. Open the mission’s **import report** in Blender’s Text Editor for counts and skipped assets. Terrain entries without render faces are counted separately. Only the first supported sky marked as a base sky on disc is visible by default. If a camera already exists at import, that sky follows its position.
 
@@ -22,5 +22,15 @@ blender -b --python-exit-code 1 --python smoke.py -- E:/GAMEDATA/ZURICH
 blender -b --python-exit-code 1 --python smoke.py -- E:/GAMEDATA/TOKYO
 blender -b --python-exit-code 1 --python smoke.py -- E:/GAMEDATA/TORONTO1
 ```
+
+For a coverage sweep, run the same command once for each mission folder containing `DATA.POP`. Compare the rendered asset counts with `Disc entries` in the report, subtracting terrain entries without render faces. This tests import coverage, not visual fidelity.
+
+### Known coverage gaps
+
+All 18 NTSC-U mission directories open in Blender 5.1.2. The current coverage sweep found:
+
+- **Terrain:** unsupported texture storage skips 33 sections in Minsk, six in Myanmar, two each in Belarus 2 and Yemen 1, and one each in Toronto 2 and Toronto 3.
+- **Sky:** Italy and Lorelei have no imported sky; Yemen 1 is missing one cloud layer. The affected assets fail position-range decoding.
+- **Props:** Minsk skips 22 placements (`GATESMALL` transforms and a missing `INSIDEGLOW.TDX`); Ukraine and Yemen 2 each have one fewer placement than the disc-entry count without an explicit warning.
 
 The smoke test checks whole-level import, sky and prop collections, packed textures, and imported mesh attributes. Verified with Blender 5.1.2 on the mounted NTSC-U disc. Extension source is GPL-3.0-or-later.
