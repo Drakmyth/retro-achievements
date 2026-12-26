@@ -14,6 +14,7 @@ from mathutils import Matrix, Vector
 
 from .disc import fog_presets, load, records
 from .environment import CLASSES, PRESETS, SKY, SKY_INDEX, label
+from .sky import FILL, follow_camera, solid_fill, tint_shader
 
 MODEL_NAME = re.compile(rb'([\w-]+)\.vum\x00', re.IGNORECASE)
 ADDITIVE = 0x8000000068
@@ -28,13 +29,14 @@ def make_collection(name, parent, created):
     return collection
 
 
-def make_material(name, texture, additive, created):
+def make_material(name, texture, additive, created, sky_tint=None):
     w, h, rgba = texture
     image = bpy.data.images.new(name, width=w, height=h, alpha=True)
     created.append(image)
     stride = w * 4
     image.pixels.foreach_set(array('f', (v/255 for y in reversed(range(h)) for v in rgba[y*stride:(y+1)*stride])))
     image.pack()
+    if sky_tint: image.colorspace_settings.name = 'Non-Color'
     material = bpy.data.materials.new(name)
     created.append(material)
     nodes = material.node_tree.nodes
@@ -42,9 +44,15 @@ def make_material(name, texture, additive, created):
     link = material.node_tree.links.new
     tex = nodes.new('ShaderNodeTexImage'); tex.image = image
     color = nodes.new('ShaderNodeVertexColor'); color.layer_name = 'Disc vertex color'
-    mul = nodes.new('ShaderNodeMixRGB'); mul.blend_type = 'MULTIPLY'; mul.inputs[0].default_value = 1
-    link(tex.outputs['Color'], mul.inputs[1]); link(color.outputs['Color'], mul.inputs[2])
-    emission = nodes.new('ShaderNodeEmission'); link(mul.outputs[0], emission.inputs[0])
+    emission = nodes.new('ShaderNodeEmission')
+    if sky_tint:
+        tint = nodes.new('ShaderNodeGroup'); tint.node_tree = sky_tint
+        link(tex.outputs['Color'], tint.inputs['Texture']); link(color.outputs['Color'], tint.inputs['Shade'])
+        link(tint.outputs[0], emission.inputs[0])
+    else:
+        mul = nodes.new('ShaderNodeMixRGB'); mul.blend_type = 'MULTIPLY'; mul.inputs[0].default_value = 1
+        link(tex.outputs['Color'], mul.inputs[1]); link(color.outputs['Color'], mul.inputs[2])
+        link(mul.outputs[0], emission.inputs[0])
     surface = emission.outputs[0]
     if additive or any(a != 255 for a in rgba[3::4]):
         transparent = nodes.new('ShaderNodeBsdfTransparent')
@@ -59,7 +67,7 @@ def make_material(name, texture, additive, created):
     return material
 
 
-def make_mesh(name, group, material, created):
+def make_mesh(name, group, material, created, sky_asset=False):
     vertices, faces, attrs, indices = [], [], [], {}
     for points, uv, colors in group:
         a, b, c = map(Vector, points)
@@ -82,11 +90,12 @@ def make_mesh(name, group, material, created):
     created.append(mesh)
     mesh.update(); mesh.materials.append(material)
     uv_layer = mesh.uv_layers.new(name='Disc UV')
-    color_layer = mesh.color_attributes.new(name='Disc vertex color', type='BYTE_COLOR', domain='CORNER')
+    color_layer = mesh.color_attributes.new(name='Disc vertex color', type='FLOAT_COLOR' if sky_asset else 'BYTE_COLOR', domain='CORNER')
     for polygon, (uv, colors) in zip(mesh.polygons, attrs):
         for i, coord, rgb in zip(polygon.loop_indices, uv, colors):
             uv_layer.data[i].uv = coord
-            color_layer.data[i].color_srgb = (*[min(1, v/128) for v in rgb], 1)
+            if sky_asset: color_layer.data[i].color = (*[v/128 for v in rgb], 1)
+            else: color_layer.data[i].color_srgb = (*[min(1, v/128) for v in rgb], 1)
     return mesh
 
 
@@ -124,16 +133,24 @@ def import_steps(directory, scene, created):
     counts = dict(terrain=0, props=0, skies=0, triangles=0)
     empty_terrain = 0
 
-    def assemble(name, prop=False):
+    sky_tint = None
+    fills = {}
+
+    def assemble(name, prop=False, sky_asset=False):
+        nonlocal sky_tint
         parts, images, _, _ = load(directory, name, prop=prop, archives=archives, blend_states=states)
         meshes = []
+        if sky_asset and sky_tint is None: sky_tint = tint_shader(created)
         for i, tex, group in parts:
             if not group: continue
             additive = states.get((name, i)) == ADDITIVE
-            key = (tex, images[tex], additive)
-            if key not in materials: materials[key] = make_material(tex, images[tex], additive, created)
-            mesh = make_mesh(f'{name} {i:02d} {tex}', group, materials[key], created)
-            if mesh is not None: meshes.append(mesh)
+            key = (tex, images[tex], additive, sky_asset)
+            if key not in materials: materials[key] = make_material(tex, images[tex], additive, created, sky_tint if sky_asset else None)
+            mesh = make_mesh(f'{name} {i:02d} {tex}', group, materials[key], created, sky_asset)
+            if mesh is not None:
+                meshes.append(mesh)
+                if sky_asset and not additive and (fill := solid_fill(images[tex], group)) is not None:
+                    fills.setdefault(name, set()).add(fill)
         return meshes
 
     def insert(name, parent, matrix=None, static_prop=False, sheared=False):
@@ -145,7 +162,7 @@ def import_steps(directory, scene, created):
                 if name not in prototypes: prototypes[name] = assemble(name, prop=True)
                 meshes = prototypes[name]
             else:
-                meshes = assemble(name)
+                meshes = assemble(name, sky_asset=parent == skies)
         except FORMAT_ERRORS as error:
             issue = f'{name}: {type(error).__name__}: {error or "unsupported packet or texture layout"}'
             warnings.append(issue)
@@ -192,9 +209,10 @@ def import_steps(directory, scene, created):
             collection.hide_render = collection.hide_viewport = not visible
             for obj in collection.objects:
                 obj[SKY] = True; obj.pass_index = SKY_INDEX
-            if visible and scene.camera:
-                for obj in collection.objects:
-                    obj.constraints.new('COPY_LOCATION').target = scene.camera
+            if visible:
+                if len(fills.get(name, ())) == 1: root[FILL] = next(iter(fills[name]))
+                if scene.camera:
+                    for obj in collection.objects: follow_camera(obj, scene.camera)
     if not active_sky and names(sky, pnt):warnings.append('No base sky asset could be shown')
     for i, hit in enumerate(prop_entries, 1):
         name = hit[1].decode().upper()

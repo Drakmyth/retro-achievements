@@ -27,7 +27,9 @@ For a coverage sweep, run the same command once for each mission folder containi
 
 ### Environment fog
 
-Imports store the level’s disc presets without changing the scene’s compositor. Select the **Cycles** render engine, then open the 3D Viewport sidebar (**N → Omega Strain → Environment Fog**) to choose a preset by group/record ID, distance range, and RGB. This applies a depth-based render compositor effect, not the game’s fog algorithm. It leaves imported skies and the world backdrop unchanged, does not replace an existing compositor, and can be removed from the same panel. The game’s automatic area selection and transitions are not reproduced.
+Imports store the level’s disc presets without changing the scene’s compositor. Select the **Cycles** render engine, then open the 3D Viewport sidebar (**N → Omega Strain → Environment Fog**) to choose a preset by group/record ID, distance range, and RGB. This applies a depth-based render compositor effect, not the game’s fog algorithm. It leaves imported skies and the world backdrop unchanged, does not replace an existing compositor, and can be removed from the same panel. The game’s automatic area selection and transitions are not reproduced. **Match Fog to Sky** is optional and only offered when the visible sky has an identifiable solid fill. It replaces the fog color for this render setup, not the disc preset; **Restore Disc Fog Color** reverses it.
+
+Sky materials preserve the disc’s encoded RGB tint, including shade values above 1×. If a camera cuts off the dome, choose **Fit Sky to Active Camera** in the same sidebar. It centers the sky on the active camera and extends that camera’s far clip only as needed. Repeat after switching cameras.
 
 ### Known coverage gaps
 

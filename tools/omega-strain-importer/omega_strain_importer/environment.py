@@ -4,6 +4,8 @@ import json
 import bpy
 from bpy.props import IntProperty, StringProperty
 
+from .sky import FILL, fit_camera
+
 PRESETS = 'omega_strain_fog_presets'
 SKY = 'omega_strain_sky'
 SKY_INDEX = 32767
@@ -23,6 +25,10 @@ def socket(sockets, identifier):
     return next(item for item in sockets if item.identifier == identifier)
 
 
+def set_fog_color(tree, rgb):
+    socket(tree.nodes['Fog color'].inputs, 'B_Color').default_value = (*map(linear, rgb), 1)
+
+
 def apply_fog(scene, layer, preset):
     if scene.render.engine != 'CYCLES':
         raise ValueError('Select Cycles to apply fog without affecting the sky')
@@ -34,7 +40,7 @@ def apply_fog(scene, layer, preset):
             raise ValueError('Scene already has a compositor setup; it was not changed')
         tree.nodes['Fog start'].inputs[1].default_value = preset['near']
         tree.nodes['Fog range'].inputs[1].default_value = preset['far'] - preset['near']
-        socket(tree.nodes['Fog color'].inputs, 'B_Color').default_value = (*map(linear, preset['color']), 1)
+        set_fog_color(tree, preset['color'])
         tree['preset_label'] = label(preset)
         return
 
@@ -70,7 +76,7 @@ def apply_fog(scene, layer, preset):
     mix.name = mix.label = 'Fog color'
     link(weight.outputs[0], socket(mix.inputs, 'Factor_Float'))
     link(source.outputs['Image'], socket(mix.inputs, 'A_Color'))
-    socket(mix.inputs, 'B_Color').default_value = (*map(linear, preset['color']), 1)
+    set_fog_color(tree, preset['color'])
     output = nodes.new('NodeGroupOutput'); output.location = (470, 70)
     link(socket(mix.outputs, 'Result_Color'), output.inputs['Image'])
 
@@ -89,10 +95,52 @@ class ApplyFog(bpy.types.Operator):
         presets = json.loads(root[PRESETS])
         if self.preset >= len(presets):
             self.report({'ERROR'}, 'Fog preset not found'); return {'CANCELLED'}
+        preset = presets[self.preset]
         try:
-            apply_fog(context.scene, context.view_layer, presets[self.preset])
+            apply_fog(context.scene, context.view_layer, preset)
         except ValueError as error:
             self.report({'ERROR'}, str(error)); return {'CANCELLED'}
+        tree = context.scene.compositing_node_group
+        tree['disc_color'] = preset['color']
+        tree['horizon_enabled'] = False
+        if FILL in root: tree[FILL] = root[FILL].to_list()
+        elif FILL in tree: del tree[FILL]
+        return {'FINISHED'}
+
+
+class FitSky(bpy.types.Operator):
+    bl_idname = 'scene.omega_strain_fit_sky'
+    bl_label = 'Fit Sky to Active Camera'
+    bl_description = 'Center the imported sky on the active camera and extend its far clip if needed'
+    bl_options = {'UNDO'}
+    collection: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        scene = context.scene
+        root = scene.collection.children.get(self.collection)
+        sky = [obj for obj in root.all_objects if obj.get(SKY)] if root is not None else []
+        if not sky or scene.camera is None:
+            self.report({'ERROR'}, 'Set an active camera and import a level with a sky'); return {'CANCELLED'}
+        fit_camera(sky, scene.camera)
+        self.report({'INFO'}, f'Sky fits inside camera far clip ({scene.camera.data.clip_end:g})')
+        return {'FINISHED'}
+
+
+class ToggleHorizon(bpy.types.Operator):
+    bl_idname = 'scene.omega_strain_toggle_horizon'
+    bl_label = 'Toggle Horizon Match Approximation'
+    bl_options = {'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        tree = context.scene.compositing_node_group
+        return tree is not None and tree.get(FOG, False) and FILL in tree
+
+    def execute(self, context):
+        tree = context.scene.compositing_node_group
+        enabled = not tree['horizon_enabled']
+        set_fog_color(tree, [c/255 for c in tree[FILL]] if enabled else tree['disc_color'])
+        tree['horizon_enabled'] = enabled
         return {'FINISHED'}
 
 
@@ -129,16 +177,20 @@ class FogPanel(bpy.types.Panel):
         tree = context.scene.compositing_node_group
         if tree and tree.get(FOG):
             layout.label(text=tree['preset_label'])
+            if FILL in tree:
+                text = 'Restore Disc Fog Color' if tree['horizon_enabled'] else 'Match Fog to Sky (Approximation)'
+                layout.operator(ToggleHorizon.bl_idname, text=text)
             layout.operator(RemoveFog.bl_idname)
         found = False
         for root in context.scene.collection.children:
             if PRESETS not in root: continue
             found = True
             box = layout.box(); box.label(text=root.name)
+            box.operator(FitSky.bl_idname).collection = root.name
             for i,preset in enumerate(json.loads(root[PRESETS])):
                 button = box.operator(ApplyFog.bl_idname, text=label(preset))
                 button.collection = root.name; button.preset = i
         if not found: layout.label(text='Import a level to see its fog presets')
 
 
-CLASSES = (ApplyFog, RemoveFog, FogPanel)
+CLASSES = (ApplyFog, RemoveFog, FitSky, ToggleHorizon, FogPanel)
