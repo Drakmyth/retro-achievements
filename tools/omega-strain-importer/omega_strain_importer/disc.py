@@ -1,0 +1,141 @@
+"""Decode Omega Strain disc assets independently of Blender."""
+import struct
+from pathlib import Path
+
+
+def records(data):
+    _, count, table, names, body = struct.unpack_from('<5I', data)
+    offsets = struct.unpack_from(f'<{count}I', data, table)
+    keys = data[names:body].split(b'\0')[:count]
+    ends = (*offsets[1:], len(data)-body)
+    assert len(keys) == count and all(0 <= a <= b <= len(data)-body for a,b in zip(offsets,ends))
+    return {k.decode(): data[body+a:body+b] for k,a,b in zip(keys,offsets,ends)}
+
+
+def texture(data):
+    version, kind, width, height, bits, psm = struct.unpack_from('<6H', data)
+    if version==5 and (bits,psm)==(32,0):
+        transfer,offset=struct.unpack_from('<II',data,0xd0)
+        assert (transfer>>28)==3 and (transfer&0xffff)*16==width*height*4 and offset==0
+        assert struct.unpack_from('<II',data,0xa0)==(width,height)
+        rgba=bytearray(data[0xe0:0xe0+width*height*4]);assert len(rgba)==width*height*4
+        for i in range(3,len(rgba),4):rgba[i]=min(255,rgba[i]*2)
+        return width,height,bytes(rgba)
+    if version!=5 or kind not in (1,3,5,7) or (bits,psm) not in ((8,19),(4,20)) or width % 16 or height % 16:
+        raise ValueError('Unsupported texture storage')
+    end = 0x40 + struct.unpack_from('<I',data,0x38)[0]
+    extra = struct.unpack_from('<I',data,0x1c)[0]
+    if not 0<=extra<=3:raise ValueError('Unsupported texture descriptor layout')
+    clut=0x160+0x80*extra
+    # The base-level DMA REF at 0x150 addresses the pixel region after the CLUT.
+    ref,offset=struct.unpack_from('<II',data,0x150)
+    start=clut+1024+offset
+    length=width*height*bits//8
+    assert ref>>28==3 and (ref&0xffff)*16>=length and start+length <= end <= len(data)
+    indices=data[start:start+length]; rgba=bytearray()
+    upload_psm=(struct.unpack_from('<Q',data,0x100)[0]>>56)&63
+    if upload_psm not in (0,psm):raise ValueError('Unsupported texture upload format')
+    multi_page=bits==4 and upload_psm==0 and max(width,height)>128
+    if multi_page:
+        upload_width,upload_height=struct.unpack_from('<II',data,0x120)
+        if width%128 or height%128 or upload_width%64 or upload_height%32 or upload_width*upload_height*4!=length:
+            raise ValueError('Unsupported page dimensions for PSMT4')
+        pages_per_row=upload_width//64
+        stride=4*upload_width
+    else:
+        stride=2*height
+    for y in range(height):
+        for x in range(width):
+            swap=(((y+2)>>2)&1)*4
+            row=(((y&~3)>>1)+(y&1))&7
+            if upload_psm==20 and bits==4:
+                offset=y*width+x
+                i=(indices[offset//2]>>(4*(offset%2)))&15
+            elif bits==8:
+                offset=(y&~15)*width+(x&~15)*2+row*width*2+((x+swap)&7)*4+((y>>1)&1)+((x>>2)&2)
+                i=indices[offset]; i=(i&0xe7)|((i&8)<<1)|((i&16)>>1)
+            else:
+                page=0
+                if multi_page:
+                    index=(y//128)*(width//128)+x//128
+                    page_y,page_x=divmod(index,pages_per_row)
+                    page=page_y*32*stride+page_x*256
+                u,v=x%128,y%128
+                offset=page+(((u&~31)//32)*8+row)*stride+(v&~15)*2+((u+swap)&7)*4+((u>>3)&3)
+                i=(indices[offset]>>(4*((y>>1)&1)))&15
+            r,g,b,a=data[clut+4*i:clut+4*i+4];rgba.extend((r,g,b,min(255,a*2)))
+    return width,height,bytes(rgba)
+
+
+def load(root, name, *, prop=False, archives=None, blend_states=None):
+    root=Path(root)
+    def archive(key):
+        if archives is not None:
+            if key not in archives:archives[key]=records((root/key).read_bytes())
+            return archives[key]
+        return records((root/key).read_bytes())
+    bundle=records(archive('OBJECTS.HOG' if prop else 'DATA.HOG')[name+'.HOG'])
+    v=bundle[name+'.VUM']
+    assert v[:4]==b'VUMS'
+    mats=struct.unpack_from('<I',v,0x18)[0]
+    meshes=struct.unpack_from('<I',v,0x10)[0]
+    mt,ms=struct.unpack_from('<2I',v,0x50)
+    names=v[0x70:mt].split(b'\0'); groups=[];empty=0; packets=0
+    textures=archive('TEX.HOG'); images={}
+    seen_by_material={}
+    position_origin=[None,None,None]
+    for j in range(meshes):
+        tag,num,table,mat=struct.unpack_from('<4sIII',v,ms+16*j)
+        assert tag in (b'MSHS',b'MSHM') and mat<mats
+        m=mt+92*mat;assert v[m:m+4]==b'MTRL'; material=names[struct.unpack_from('<I',v,m+56)[0]].decode()
+        if material not in images:
+            key=material.upper()+'.TDX';images[material]=texture(bundle[key] if key in bundle else textures[key])
+        if blend_states is not None:
+            dma=struct.unpack_from('<I',v,table+4)[0]
+            value,reg=struct.unpack_from('<QQ',v,dma+0x60)
+            if reg==0x42:blend_states[name,j]=value
+        group=[];seen=seen_by_material.setdefault(material,set())
+        for k in range(num):
+            tag,_,n,c,e,n2,c2,e2=struct.unpack_from('<4s7I',v,table+32*k);assert tag==b'STPR'
+            for n,color,end in ((n,c,e),(n2,c2,e2)):
+                packets+=1
+                pos=v.rfind(bytes((12,192,n,121)),max(0,color-1100),color)
+                hits=[o for o in range(color,end,4) if v[o+1:o+4]==bytes((192,n,117))]
+                assert len(hits)==1,(j,k,n,hits)
+                uv=hits[0]
+                bb=v.rfind(bytes.fromhex('06 80 06 6c'),max(0,pos-200),pos)
+                assert min(pos,uv,bb)>=0 and uv+4+4*n<=end
+                lo=struct.unpack_from('<3f',v,bb+4); hi=struct.unpack_from('<3f',v,bb+20)
+                if any(a>b for a,b in zip(lo,hi)):
+                    assert n==3;empty+=1;continue
+                raw=list(struct.iter_unpack('<3H',v[pos+4:pos+4+6*n]));low=tuple(map(min,zip(*raw)));high=tuple(map(max,zip(*raw)))
+                origin=[]
+                for axis,(a,b,c,d) in enumerate(zip(low,high,lo,hi)):
+                    local=c-a/256
+                    if abs((b-a)/256-(d-c))<.001:
+                        if a!=0 and b!=65535:position_origin[axis]=local
+                    else:
+                        local=position_origin[axis]
+                        if local is None or (a,b)!=tuple(max(0,min(65535,round((v-local)*256))) for v in (c,d)):
+                            raise ValueError(f'Mesh {j}, strip {k}: position range differs from packet bounds')
+                    origin.append(local)
+                verts=[tuple(a+b/256 for a,b in zip(origin,q)) for q in raw]
+                # Matched against the GS dump's perspective-divided ST/Q across Zurich materials.
+                uvs=[(s/4096,1-t/4096) for s,t in struct.iter_unpack('<2h',v[uv+4:uv+4+n*4])]
+                assert v[color-3:color]==bytes((192,n,122)),(j,k,n,color)
+                colors=[tuple(v[color+3*q:color+3*q+3]) for q in range(n)]
+                # VU buffer addresses identify the first vertex of each independent strip.
+                addresses=struct.unpack_from('<12I',v,bb+36)
+                assert all((a-2)%3==0 and 0<=(a-2)//3<n for a in addresses)
+                starts=sorted({(a-2)//3 for a in addresses}|{0});start=0
+                for i in range(2,n):
+                    while start+1<len(starts) and starts[start+1]<=i:start+=1
+                    local=i-starts[start]
+                    if local<2:continue
+                    ix=(i-2,i-1,i) if local%2==0 else (i-1,i-2,i)
+                    points=tuple(verts[q] for q in ix)
+                    if len(set(points))<3:continue
+                    key=tuple(sorted(points))
+                    if key not in seen:group.append((points,tuple(uvs[q] for q in ix),tuple(colors[q] for q in ix)));seen.add(key)
+        groups.append((j,material,group))
+    return groups,images,packets,empty
