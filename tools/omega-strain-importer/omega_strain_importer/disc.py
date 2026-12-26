@@ -80,6 +80,31 @@ def texture(data):
     return width,height,bytes(rgba)
 
 
+def packet_positions(data, count, color):
+    pos=data.rfind(bytes((12,192,count,121)),max(0,color-1100),color)
+    bounds=data.rfind(bytes.fromhex('06 80 06 6c'),max(0,pos-200),pos)
+    assert min(pos,bounds)>=0
+    lo=struct.unpack_from('<3f',data,bounds+4)
+    hi=struct.unpack_from('<3f',data,bounds+20)
+    raw=list(struct.iter_unpack('<3H',data[pos+4:pos+4+6*count]))
+    assert len(raw)==count
+    return bounds,lo,hi,raw
+
+
+def clipped_origin(ranges):
+    """Find one translation supported by unsaturated endpoints and all bounds."""
+    candidates=set()
+    for a,b,c,d in ranges:
+        if 0<a<65535:candidates.add(round(c*256)-a)
+        if 0<b<65535:candidates.add(round(d*256)-b)
+    if len(candidates)==1:
+        origin=candidates.pop()
+        if all((a,b)==tuple(max(0,min(65535,round(v*256)-origin)) for v in (c,d))
+               for a,b,c,d in ranges):
+            return origin/256
+    raise ValueError('No consistent origin for saturated packet positions')
+
+
 def load(root, name, *, prop=False, archives=None, blend_states=None):
     root=Path(root)
     def archive(key):
@@ -96,7 +121,26 @@ def load(root, name, *, prop=False, archives=None, blend_states=None):
     names=v[0x70:mt].split(b'\0'); groups=[];empty=0; packets=0
     textures=archive('TEX.HOG'); images={}
     seen_by_material={}
-    position_origin=[None,None,None]
+    position_origins={}
+
+    def resolve_origin(axis):
+        # Ordinary packets carry exact local bounds. Only scan the asset when
+        # a saturated packet cannot establish its own origin.
+        if axis not in position_origins:
+            ranges=[]
+            for i in range(meshes):
+                _,num,table,_=struct.unpack_from('<4sIII',v,ms+16*i)
+                for k in range(num):
+                    tag,_,n,c,_,n2,c2,_=struct.unpack_from('<4s7I',v,table+32*k)
+                    assert tag==b'STPR'
+                    for count,color in ((n,c),(n2,c2)):
+                        _,lo,hi,raw=packet_positions(v,count,color)
+                        if any(a>b for a,b in zip(lo,hi)):continue
+                        values=[p[axis] for p in raw]
+                        ranges.append((min(values),max(values),lo[axis],hi[axis]))
+            position_origins[axis]=clipped_origin(ranges)
+        return position_origins[axis]
+
     for j in range(meshes):
         tag,num,table,mat=struct.unpack_from('<4sIII',v,ms+16*j)
         assert tag in (b'MSHS',b'MSHM') and mat<mats
@@ -112,25 +156,19 @@ def load(root, name, *, prop=False, archives=None, blend_states=None):
             tag,_,n,c,e,n2,c2,e2=struct.unpack_from('<4s7I',v,table+32*k);assert tag==b'STPR'
             for n,color,end in ((n,c,e),(n2,c2,e2)):
                 packets+=1
-                pos=v.rfind(bytes((12,192,n,121)),max(0,color-1100),color)
+                bb,lo,hi,raw=packet_positions(v,n,color)
                 hits=[o for o in range(color,end,4) if v[o+1:o+4]==bytes((192,n,117))]
                 assert len(hits)==1,(j,k,n,hits)
                 uv=hits[0]
-                bb=v.rfind(bytes.fromhex('06 80 06 6c'),max(0,pos-200),pos)
-                assert min(pos,uv,bb)>=0 and uv+4+4*n<=end
-                lo=struct.unpack_from('<3f',v,bb+4); hi=struct.unpack_from('<3f',v,bb+20)
+                assert uv+4+4*n<=end
                 if any(a>b for a,b in zip(lo,hi)):
                     assert n==3;empty+=1;continue
-                raw=list(struct.iter_unpack('<3H',v[pos+4:pos+4+6*n]));low=tuple(map(min,zip(*raw)));high=tuple(map(max,zip(*raw)))
+                low=tuple(map(min,zip(*raw)));high=tuple(map(max,zip(*raw)))
                 origin=[]
                 for axis,(a,b,c,d) in enumerate(zip(low,high,lo,hi)):
                     local=c-a/256
-                    if abs((b-a)/256-(d-c))<.001:
-                        if a!=0 and b!=65535:position_origin[axis]=local
-                    else:
-                        local=position_origin[axis]
-                        if local is None or (a,b)!=tuple(max(0,min(65535,round((v-local)*256))) for v in (c,d)):
-                            raise ValueError(f'Mesh {j}, strip {k}: position range differs from packet bounds')
+                    if abs((b-a)/256-(d-c))>=.001:
+                        local=resolve_origin(axis)
                     origin.append(local)
                 verts=[tuple(a+b/256 for a,b in zip(origin,q)) for q in raw]
                 # Matched against the GS dump's perspective-divided ST/Q across Zurich materials.
