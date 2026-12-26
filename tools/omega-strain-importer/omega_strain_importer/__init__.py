@@ -1,5 +1,6 @@
 """Blender entry point for the Omega Strain level importer."""
 from array import array
+from collections import Counter
 from pathlib import Path
 from math import isfinite
 import re
@@ -111,6 +112,7 @@ def import_steps(directory, scene, created):
     ground = make_collection('Terrain', root, created); props = make_collection('Placed props', root, created)
     skies = make_collection('Sky assets', root, created)
     warnings, materials, states, prototypes = [], {}, {}, {}
+    failed_prototypes, empty_props = {}, Counter()
     counts = dict(terrain=0, props=0, skies=0, triangles=0)
     empty_terrain = 0
 
@@ -126,8 +128,10 @@ def import_steps(directory, scene, created):
             if mesh is not None: meshes.append(mesh)
         return meshes
 
-    def insert(name, parent, matrix=None, static_prop=False):
+    def insert(name, parent, matrix=None, static_prop=False, sheared=False):
         nonlocal empty_terrain
+        if static_prop and name in failed_prototypes:
+            warnings.append(failed_prototypes[name]); return None
         try:
             if static_prop:
                 if name not in prototypes: prototypes[name] = assemble(name, prop=True)
@@ -135,16 +139,29 @@ def import_steps(directory, scene, created):
             else:
                 meshes = assemble(name)
         except FORMAT_ERRORS as error:
-            warnings.append(f'{name}: {type(error).__name__}: {error or "unsupported packet or texture layout"}')
-            if static_prop: prototypes[name] = []
+            issue = f'{name}: {type(error).__name__}: {error or "unsupported packet or texture layout"}'
+            warnings.append(issue)
+            if static_prop: failed_prototypes[name] = issue
             return None
         if not meshes:
             if parent == ground: empty_terrain += 1
+            if static_prop: empty_props[name] += 1
             return None
         collection = make_collection(name, parent, created)
+        anchor = None
+        if sheared:
+            # Object transforms decompose into location, rotation and scale;
+            # the parent inverse can store the complete affine placement.
+            anchor = bpy.data.objects.new(f'{name} placement', None)
+            created.append(anchor); collection.objects.link(anchor)
+            anchor.location = matrix.translation
+            matrix = matrix.copy(); matrix.translation = (0, 0, 0)
         for mesh in meshes:
             obj = bpy.data.objects.new(mesh.name, mesh); created.append(obj); collection.objects.link(obj)
-            if matrix is not None: obj.matrix_world = matrix
+            if anchor is not None:
+                obj.parent = anchor
+                obj.matrix_parent_inverse = matrix
+            elif matrix is not None: obj.matrix_world = matrix
             counts['triangles'] += len(mesh.polygons)
         return collection
 
@@ -184,17 +201,23 @@ def import_steps(directory, scene, created):
         rot = Matrix((v[:3],v[3:6],v[6:])).transposed()
         axes=rot.col
         if (not all(map(isfinite,(x,y,z,*v))) or min(axis.length for axis in axes)<1e-6
-                or any(abs(axes[i].normalized().dot(axes[j].normalized()))>1e-4 for i,j in ((0,1),(0,2),(1,2)))):
+                or abs(rot.normalized().determinant())<1e-6):
             warnings.append(f'{name}: unsupported placement transform'); continue
+        sheared = any(abs(axes[i].normalized().dot(axes[j].normalized()))>1e-4 for i,j in ((0,1),(0,2),(1,2)))
         matrix = rot.to_4x4(); matrix.translation = Vector((x,y,z))
-        counts['props'] += insert(name, props, matrix, static_prop=True) is not None
+        counts['props'] += insert(name, props, matrix, static_prop=True, sheared=sheared) is not None
     report = bpy.data.texts.new(f'{directory.name} import report')
     created.append(report)
     headline = ', '.join(f'{n:,} {key}' for key,n in counts.items())
+    empty_count = sum(empty_props.values())
+    skipped_props = len(prop_entries) - counts['props'] - empty_count
+    prop_details = ', '.join(f'{name} ×{n}' for name,n in sorted(empty_props.items()))
     report.write(headline + f'\n{len(materials)} packed materials; {empty_terrain} terrain entries without render faces\n'
-                 f'Disc entries: {len(terrain)} terrain, {len(prop_entries)} props, {len(sky_entries)} skies\n\n'
-                 'Static render import. Dynamic lighting, reflection passes, animated actors, and sky compositing are not reproduced.\n'
-                 + '\n'.join(sorted(set(warnings))))
+                 f'Disc entries: {len(terrain)} terrain, {len(prop_entries)} props, {len(sky_entries)} skies\n'
+                 f'Props not imported: {empty_count} without render faces, {skipped_props} skipped\n'
+                 + (f'Non-rendering props: {prop_details}\n' if prop_details else '')
+                 + '\nStatic render import. Dynamic lighting, reflection passes, animated actors, and sky compositing are not reproduced.\n'
+                 + '\n'.join(f'{issue} (×{n})' if n>1 else issue for issue,n in sorted(Counter(warnings).items())))
     scene.collection.children.link(root)
     return counts, report, len(set(warnings))
 

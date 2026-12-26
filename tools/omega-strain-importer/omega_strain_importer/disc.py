@@ -146,7 +146,10 @@ def load(root, name, *, prop=False, archives=None, blend_states=None):
         assert tag in (b'MSHS',b'MSHM') and mat<mats
         m=mt+92*mat;assert v[m:m+4]==b'MTRL'; material=names[struct.unpack_from('<I',v,m+56)[0]].decode()
         if material not in images:
-            key=material.upper()+'.TDX';images[material]=texture(bundle[key] if key in bundle else textures[key])
+            key=material.upper()+'.TDX'
+            payload=bundle.get(key, textures.get(key))
+            if payload is None:raise ValueError(f'Missing texture {key}')
+            images[material]=texture(payload)
         if blend_states is not None:
             dma=struct.unpack_from('<I',v,table+4)[0]
             value,reg=struct.unpack_from('<QQ',v,dma+0x60)
