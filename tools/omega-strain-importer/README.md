@@ -30,7 +30,7 @@ For a coverage sweep, run the same command once for each mission folder containi
 All 18 NTSC-U mission directories open in Blender 5.1.2. The current coverage sweep found:
 
 - **Terrain:** every listed terrain section imports or has no render faces. Automated texture decoder tests (`python test_textures.py`) cover packed RGB24 and direct 4-bit and 8-bit indexed uploads.
-- **Sky:** Italy and Lorelei have no imported sky; Yemen 1 is missing one cloud layer. The affected assets fail position-range decoding.
+- **Sky:** all disc-listed sky assets import. Only the first supported base sky is shown by default; layered sky compositing is not reproduced. `python test_positions.py` checks saturated position decoding.
 - **Props:** Minsk skips 22 placements (`GATESMALL` transforms and a missing `INSIDEGLOW.TDX`); Ukraine and Yemen 2 each have one fewer placement than the disc-entry count without an explicit warning.
 
 The smoke test checks whole-level import, sky and prop collections, packed textures, and imported mesh attributes. Verified with Blender 5.1.2 on the mounted NTSC-U disc. Extension source is GPL-3.0-or-later.
