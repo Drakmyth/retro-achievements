@@ -72,7 +72,18 @@ if level.name == 'TOKYO':
     assert material_strength('BlueBeamGlow') == (0.25, True)
     assert material_strength('gh_PSign') == (1, False)
     assert material_strength('gh_BuildingSign01') == (1, False)
-    assert material_strength('telephone_light_map') == (1, False)
+    lamp = bpy.data.objects['TOKYO_STREETS_D05 03 telephone_light_map'].active_material
+    assert not any(node.type == 'ADD_SHADER' for node in lamp.node_tree.nodes)
+    source_alpha = bpy.data.objects['TOKYO_STREETS_A12 26 telephone_light_map'].active_material
+    assert source_alpha != lamp
+    nodes = source_alpha.node_tree.nodes
+    assert any(node.type == 'ADD_SHADER' for node in nodes)
+    strength = next(node for node in nodes if node.type == 'EMISSION').inputs['Strength']
+    assert strength.links[0].from_socket.name == 'Alpha'
+    assert strength.links[0].from_node.image.alpha_mode == 'CHANNEL_PACKED'
+if level.name == 'MYANMAR':
+    assert 'Additive materials' not in report
+if level.name == 'TOKYO':
     assert root[IMAGE].packed_file
     scene = bpy.context.scene
     if scene.world and scene.world.get(WORLD):

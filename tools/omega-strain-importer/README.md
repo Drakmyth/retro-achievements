@@ -33,7 +33,7 @@ An opaque static base sky can be baked from disc geometry, UVs, texture, and ver
 
 ### Additive materials
 
-The importer reads the GS fixed-additive draw state and uses its `FIX / 128` strength in Blender. The blend uses Blender’s linear render space, not exact PS2 framebuffer arithmetic. Other blend modes do not become additive, and this does not add bloom or Blender light objects. Run `python test_blends.py` to test the decoder.
+The importer reads GS additive draw states and uses either the disc’s `FIX / 128` strength or the decoded source texture’s alpha, as specified by the draw state. The blend uses Blender’s linear render space, not exact PS2 framebuffer arithmetic. Other blend modes do not become additive, and this does not add bloom or Blender light objects. Run `python test_blends.py` to test the decoder.
 
 ### Known coverage gaps
 
