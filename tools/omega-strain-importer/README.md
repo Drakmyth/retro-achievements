@@ -25,6 +25,10 @@ blender -b --python-exit-code 1 --python smoke.py -- E:/GAMEDATA/TORONTO1
 
 For a coverage sweep, run the same command once for each mission folder containing `DATA.POP`. Compare the rendered asset counts with `Disc entries` in the report, subtracting terrain entries without render faces. This tests import coverage, not visual fidelity.
 
+### Environment fog
+
+Imports store the level’s disc presets without changing the scene’s compositor. Select the **Cycles** render engine, then open the 3D Viewport sidebar (**N → Omega Strain → Environment Fog**) to choose a preset by group/record ID, distance range, and RGB. This applies a depth-based render compositor effect, not the game’s fog algorithm. It leaves imported skies and the world backdrop unchanged, does not replace an existing compositor, and can be removed from the same panel. The game’s automatic area selection and transitions are not reproduced.
+
 ### Known coverage gaps
 
 All 18 NTSC-U mission directories open in Blender 5.1.2. The current coverage sweep found:

@@ -1,4 +1,5 @@
 """Decode Omega Strain disc assets independently of Blender."""
+from math import isfinite
 import struct
 from pathlib import Path
 
@@ -10,6 +11,23 @@ def records(data):
     ends = (*offsets[1:], len(data)-body)
     assert len(keys) == count and all(0 <= a <= b <= len(data)-body for a,b in zip(offsets,ends))
     return {k.decode(): data[body+a:body+b] for k,a,b in zip(keys,offsets,ends)}
+
+
+def fog_presets(placement, offset=0):
+    start=placement.index(b'ENV:',offset)+4
+    end=placement.index(b'NOD:',start)
+    count,=struct.unpack_from('<I',placement,start)
+    if start+4+76*count!=end:
+        raise ValueError('Unsupported ENV record layout')
+    presets=[]
+    for index in range(count):
+        entry=start+4+76*index
+        group,record,*color=struct.unpack_from('<II3f',placement,entry)
+        near,far=struct.unpack_from('<2f',placement,entry+28)
+        if not all(map(isfinite,(*color,near,far))) or not 0<=near<far or not all(0<=c<=1 for c in color):
+            raise ValueError(f'Invalid fog values in ENV record {index+1}')
+        presets.append(dict(group=group,record=record,color=color,near=near,far=far))
+    return presets
 
 
 def texture(data):
