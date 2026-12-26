@@ -4,6 +4,7 @@ from pathlib import Path
 from math import isfinite
 import re
 import struct
+from time import perf_counter
 
 import bpy
 from bpy.props import BoolProperty, StringProperty
@@ -16,20 +17,23 @@ ADDITIVE = 0x8000000068
 FORMAT_ERRORS = (AssertionError, IndexError, KeyError, ValueError, struct.error)
 
 
-def make_collection(name, parent=None):
+def make_collection(name, parent, created):
     collection = bpy.data.collections.new(name)
+    created.append(collection)
     if parent is not None:
         parent.children.link(collection)
     return collection
 
 
-def make_material(name, texture, additive):
+def make_material(name, texture, additive, created):
     w, h, rgba = texture
     image = bpy.data.images.new(name, width=w, height=h, alpha=True)
+    created.append(image)
     stride = w * 4
     image.pixels.foreach_set(array('f', (v/255 for y in reversed(range(h)) for v in rgba[y*stride:(y+1)*stride])))
     image.pack()
     material = bpy.data.materials.new(name)
+    created.append(material)
     nodes = material.node_tree.nodes
     nodes.clear()
     link = material.node_tree.links.new
@@ -52,7 +56,7 @@ def make_material(name, texture, additive):
     return material
 
 
-def make_mesh(name, group, material):
+def make_mesh(name, group, material, created):
     vertices, faces, attrs, indices = [], [], [], {}
     for points, uv, colors in group:
         a, b, c = map(Vector, points)
@@ -72,6 +76,7 @@ def make_mesh(name, group, material):
     if mesh.validate():
         bpy.data.meshes.remove(mesh)
         raise ValueError('Invalid render mesh')
+    created.append(mesh)
     mesh.update(); mesh.materials.append(material)
     uv_layer = mesh.uv_layers.new(name='Disc UV')
     color_layer = mesh.color_attributes.new(name='Disc vertex color', type='BYTE_COLOR', domain='CORNER')
@@ -82,7 +87,7 @@ def make_mesh(name, group, material):
     return mesh
 
 
-def import_level(directory, scene):
+def import_steps(directory, scene, created):
     directory = Path(directory)
     placement = (directory/'DATA.POP').read_bytes()
     ter, gob, snd, sky, pnt = (placement.index(tag) for tag in (b'TER:', b'GOB:', b'SND:', b'SKY:', b'PNT:'))
@@ -92,10 +97,19 @@ def import_level(directory, scene):
     terrain = list(dict.fromkeys(names(ter, gob)))
     if not terrain:
         raise ValueError('No terrain entries in DATA.POP')
-    archives = {key: records((directory/key).read_bytes()) for key in ('DATA.HOG', 'TEX.HOG', 'OBJECTS.HOG')}
-    root = make_collection(f'Omega Strain — {directory.name}', scene.collection)
-    ground = make_collection('Terrain', root); props = make_collection('Placed props', root)
-    skies = make_collection('Sky assets', root)
+    sky_entries = list(MODEL_NAME.finditer(placement, sky, pnt))
+    prop_entries = list(MODEL_NAME.finditer(placement, gob, snd))
+    archives = {}
+    total = 3 + len(terrain) + len(sky_entries) + len(prop_entries)
+    done = 0
+    for key in ('DATA.HOG', 'TEX.HOG', 'OBJECTS.HOG'):
+        yield done / total, f'Reading {key}'
+        archives[key] = records((directory/key).read_bytes())
+        done += 1
+    # Keep unfinished geometry out of the viewport and dependency graph.
+    root = make_collection(f'Omega Strain — {directory.name}', None, created)
+    ground = make_collection('Terrain', root, created); props = make_collection('Placed props', root, created)
+    skies = make_collection('Sky assets', root, created)
     warnings, materials, states, prototypes = [], {}, {}, {}
     counts = dict(terrain=0, props=0, skies=0, triangles=0)
     empty_terrain = 0
@@ -107,8 +121,8 @@ def import_level(directory, scene):
             if not group: continue
             additive = states.get((name, i)) == ADDITIVE
             key = (tex, images[tex], additive)
-            if key not in materials: materials[key] = make_material(tex, images[tex], additive)
-            mesh = make_mesh(f'{name} {i:02d} {tex}', group, materials[key])
+            if key not in materials: materials[key] = make_material(tex, images[tex], additive, created)
+            mesh = make_mesh(f'{name} {i:02d} {tex}', group, materials[key], created)
             if mesh is not None: meshes.append(mesh)
         return meshes
 
@@ -127,18 +141,22 @@ def import_level(directory, scene):
         if not meshes:
             if parent == ground: empty_terrain += 1
             return None
-        collection = make_collection(name, parent)
+        collection = make_collection(name, parent, created)
         for mesh in meshes:
-            obj = bpy.data.objects.new(mesh.name, mesh); collection.objects.link(obj)
+            obj = bpy.data.objects.new(mesh.name, mesh); created.append(obj); collection.objects.link(obj)
             if matrix is not None: obj.matrix_world = matrix
             counts['triangles'] += len(mesh.polygons)
         return collection
 
-    for name in terrain:
+    for i, name in enumerate(terrain, 1):
+        yield done / total, f'Terrain {i}/{len(terrain)}: {name}'
+        done += 1
         counts['terrain'] += insert(name, ground) is not None
     active_sky = False
-    for hit in MODEL_NAME.finditer(placement, sky, pnt):
+    for i, hit in enumerate(sky_entries, 1):
         name = hit[1].decode().upper()
+        yield done / total, f'Sky {i}/{len(sky_entries)}: {name}'
+        done += 1
         flags = ((hit.end()+3)&~3)+12
         base_sky = placement[flags:flags+4] == b'\x01\xff\xff\xff'
         collection = insert(name, skies, Matrix.Scale(8, 4))
@@ -151,8 +169,10 @@ def import_level(directory, scene):
                 for obj in collection.objects:
                     obj.constraints.new('COPY_LOCATION').target = scene.camera
     if not active_sky and names(sky, pnt):warnings.append('No base sky asset could be shown')
-    for hit in MODEL_NAME.finditer(placement, gob, snd):
+    for i, hit in enumerate(prop_entries, 1):
         name = hit[1].decode().upper()
+        yield done / total, f'Props {i}/{len(prop_entries)}: {name}'
+        done += 1
         if name+'.HOG' not in archives['OBJECTS.HOG']:
             warnings.append(f'{name}: no standalone object archive'); continue
         offset = (hit.end()+3)&~3
@@ -169,10 +189,13 @@ def import_level(directory, scene):
         matrix = rot.to_4x4(); matrix.translation = Vector((x,y,z))
         counts['props'] += insert(name, props, matrix, static_prop=True) is not None
     report = bpy.data.texts.new(f'{directory.name} import report')
+    created.append(report)
     headline = ', '.join(f'{n:,} {key}' for key,n in counts.items())
-    report.write(headline + f'\n{len(materials)} packed materials; {empty_terrain} terrain entries without render faces\n\n'
+    report.write(headline + f'\n{len(materials)} packed materials; {empty_terrain} terrain entries without render faces\n'
+                 f'Disc entries: {len(terrain)} terrain, {len(prop_entries)} props, {len(sky_entries)} skies\n\n'
                  'Static render import. Dynamic lighting, reflection passes, animated actors, and sky compositing are not reproduced.\n'
                  + '\n'.join(sorted(set(warnings))))
+    scene.collection.children.link(root)
     return counts, report, len(set(warnings))
 
 
@@ -188,13 +211,66 @@ class ImportOmegaLevel(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
     def execute(self, context):
+        if not self.directory:
+            self.report({'ERROR'}, 'Select the folder containing the level’s DATA.HOG')
+            return {'CANCELLED'}
+        self.created = []
+        self.steps = import_steps(bpy.path.abspath(self.directory), context.scene, self.created)
+        self.timer = None
+        if bpy.app.background or not self.options.is_invoke:
+            return self.advance(context, float('inf'))
+        wm = context.window_manager
+        self.timer = wm.event_timer_add(.02, window=context.window)
+        self.workspace = context.workspace
+        wm.progress_begin(0, 100)
+        self.workspace.status_text_set('Importing Omega Strain level… (Esc to cancel)')
+        wm.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def modal(self, context, event):
+        if event.type == 'ESC':
+            self.cancel(context)
+            self.report({'INFO'}, 'Level import canceled')
+            return {'CANCELLED'}
+        if event.type == 'TIMER':
+            return self.advance(context, perf_counter() + .012)
+        return {'RUNNING_MODAL'}
+
+    def advance(self, context, deadline):
         try:
-            if not self.directory: raise ValueError('Select the folder containing the level’s DATA.HOG')
-            counts, report, issues = import_level(bpy.path.abspath(self.directory), context.scene)
-        except (OSError, *FORMAT_ERRORS) as error:
-            self.report({'ERROR'}, str(error) or 'Unsupported level data'); return {'CANCELLED'}
-        self.report({'WARNING'} if issues else {'INFO'}, f"Imported {counts['terrain']} sections and {counts['props']} props. See {report.name} in the Text Editor.")
-        return {'FINISHED'}
+            while True:
+                fraction, phase = next(self.steps)
+                if self.timer and perf_counter() >= deadline:
+                    context.window_manager.progress_update(fraction * 100)
+                    self.workspace.status_text_set(f'{fraction:.0%} · {phase} · Esc to cancel')
+                    return {'RUNNING_MODAL'}
+        except StopIteration as finished:
+            counts, report, issues = finished.value
+            self.finish(context)
+            self.created.clear()
+            self.report({'WARNING'} if issues else {'INFO'}, f"Imported {counts['terrain']} sections and {counts['props']} props. See {report.name} in the Text Editor.")
+            return {'FINISHED'}
+        except Exception as error:
+            self.cancel(context)
+            if not isinstance(error, (OSError, *FORMAT_ERRORS)):
+                raise
+            self.report({'ERROR'}, str(error) or 'Unsupported level data')
+            return {'CANCELLED'}
+
+    def finish(self, context):
+        self.steps.close()
+        if self.timer:
+            wm = context.window_manager
+            wm.event_timer_remove(self.timer)
+            wm.progress_end()
+            self.workspace.status_text_set(None)
+            self.timer = None
+
+    def cancel(self, context):
+        self.finish(context)
+        if self.created:
+            bpy.data.batch_remove(ids=self.created)
+            self.created.clear()
 
 
 def menu(self, _context):
