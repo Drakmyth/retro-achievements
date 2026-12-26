@@ -83,6 +83,7 @@ def load(root, name, *, prop=False, archives=None, blend_states=None):
     names=v[0x70:mt].split(b'\0'); groups=[];empty=0; packets=0
     textures=archive('TEX.HOG'); images={}
     seen_by_material={}
+    position_origin=[None,None,None]
     for j in range(meshes):
         tag,num,table,mat=struct.unpack_from('<4sIII',v,ms+16*j)
         assert tag in (b'MSHS',b'MSHM') and mat<mats
@@ -108,10 +109,17 @@ def load(root, name, *, prop=False, archives=None, blend_states=None):
                 if any(a>b for a,b in zip(lo,hi)):
                     assert n==3;empty+=1;continue
                 raw=list(struct.iter_unpack('<3H',v[pos+4:pos+4+6*n]));low=tuple(map(min,zip(*raw)));high=tuple(map(max,zip(*raw)))
-                assert all(abs((b-a)/256-(d-c))<.001 for a,b,c,d in zip(low,high,lo,hi))
-                verts=[]
-                for q in raw:
-                    verts.append(tuple(a+(b-c)/256 for a,b,c in zip(lo,q,low)))
+                origin=[]
+                for axis,(a,b,c,d) in enumerate(zip(low,high,lo,hi)):
+                    local=c-a/256
+                    if abs((b-a)/256-(d-c))<.001:
+                        if a!=0 and b!=65535:position_origin[axis]=local
+                    else:
+                        local=position_origin[axis]
+                        if local is None or (a,b)!=tuple(max(0,min(65535,round((v-local)*256))) for v in (c,d)):
+                            raise ValueError(f'Mesh {j}, strip {k}: position range differs from packet bounds')
+                    origin.append(local)
+                verts=[tuple(a+b/256 for a,b in zip(origin,q)) for q in raw]
                 # Matched against the GS dump's perspective-divided ST/Q across Zurich materials.
                 uvs=[(s/4096,1-t/4096) for s,t in struct.iter_unpack('<2h',v[uv+4:uv+4+n*4])]
                 assert v[color-3:color]==bytes((192,n,122)),(j,k,n,color)

@@ -6,8 +6,7 @@ import re
 import struct
 
 import bpy
-from bpy.props import StringProperty
-from bpy_extras.io_utils import ImportHelper
+from bpy.props import BoolProperty, StringProperty
 from mathutils import Matrix, Vector
 
 from .disc import load, records
@@ -96,7 +95,7 @@ def import_level(directory, scene):
     archives = {key: records((directory/key).read_bytes()) for key in ('DATA.HOG', 'TEX.HOG', 'OBJECTS.HOG')}
     root = make_collection(f'Omega Strain — {directory.name}', scene.collection)
     ground = make_collection('Terrain', root); props = make_collection('Placed props', root)
-    skies = make_collection('Sky assets (first sky shown)', root)
+    skies = make_collection('Sky assets', root)
     warnings, materials, states, prototypes = [], {}, {}, {}
     counts = dict(terrain=0, props=0, skies=0, triangles=0)
     empty_terrain = 0
@@ -137,14 +136,21 @@ def import_level(directory, scene):
 
     for name in terrain:
         counts['terrain'] += insert(name, ground) is not None
-    for i, name in enumerate(dict.fromkeys(names(sky, pnt))):
+    active_sky = False
+    for hit in MODEL_NAME.finditer(placement, sky, pnt):
+        name = hit[1].decode().upper()
+        flags = ((hit.end()+3)&~3)+12
+        base_sky = placement[flags:flags+4] == b'\x01\xff\xff\xff'
         collection = insert(name, skies, Matrix.Scale(8, 4))
         if collection is not None:
             counts['skies'] += 1
-            collection.hide_render = collection.hide_viewport = i != 0
-            if i == 0 and scene.camera:
+            visible = base_sky and not active_sky
+            active_sky |= visible
+            collection.hide_render = collection.hide_viewport = not visible
+            if visible and scene.camera:
                 for obj in collection.objects:
                     obj.constraints.new('COPY_LOCATION').target = scene.camera
+    if not active_sky and names(sky, pnt):warnings.append('No base sky asset could be shown')
     for hit in MODEL_NAME.finditer(placement, gob, snd):
         name = hit[1].decode().upper()
         if name+'.HOG' not in archives['OBJECTS.HOG']:
@@ -156,7 +162,9 @@ def import_level(directory, scene):
             warnings.append(f'{name}: truncated placement'); continue
         x,y,z,*v = struct.unpack_from('<12f', placement, offset+4)
         rot = Matrix((v[:3],v[3:6],v[6:])).transposed()
-        if not all(map(isfinite,(x,y,z,*v))) or not abs(rot.determinant()-1) <= .02:
+        axes=rot.col
+        if (not all(map(isfinite,(x,y,z,*v))) or min(axis.length for axis in axes)<1e-6
+                or any(abs(axes[i].normalized().dot(axes[j].normalized()))>1e-4 for i,j in ((0,1),(0,2),(1,2)))):
             warnings.append(f'{name}: unsupported placement transform'); continue
         matrix = rot.to_4x4(); matrix.translation = Vector((x,y,z))
         counts['props'] += insert(name, props, matrix, static_prop=True) is not None
@@ -168,18 +176,21 @@ def import_level(directory, scene):
     return counts, report, len(set(warnings))
 
 
-class ImportOmegaLevel(bpy.types.Operator, ImportHelper):
+class ImportOmegaLevel(bpy.types.Operator):
     bl_idname = 'import_scene.omega_strain_level'
     bl_label = 'Import Omega Strain Level'
     bl_options = {'UNDO'}
-    filename_ext = '.HOG'
-    filter_glob: StringProperty(default='DATA.HOG', options={'HIDDEN'})
+    directory: StringProperty(name='Level folder', subtype='DIR_PATH', options={'SKIP_SAVE'})
+    filter_folder: BoolProperty(default=True, options={'HIDDEN'})
+
+    def invoke(self, context, _event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
 
     def execute(self, context):
-        selected = Path(self.filepath)
         try:
-            if selected.name.upper() != 'DATA.HOG': raise ValueError('Select the level’s DATA.HOG file')
-            counts, report, issues = import_level(selected.parent, context.scene)
+            if not self.directory: raise ValueError('Select the folder containing the level’s DATA.HOG')
+            counts, report, issues = import_level(bpy.path.abspath(self.directory), context.scene)
         except (OSError, *FORMAT_ERRORS) as error:
             self.report({'ERROR'}, str(error) or 'Unsupported level data'); return {'CANCELLED'}
         self.report({'WARNING'} if issues else {'INFO'}, f"Imported {counts['terrain']} sections and {counts['props']} props. See {report.name} in the Text Editor.")
@@ -187,7 +198,7 @@ class ImportOmegaLevel(bpy.types.Operator, ImportHelper):
 
 
 def menu(self, _context):
-    self.layout.operator(ImportOmegaLevel.bl_idname, text='Omega Strain Level (DATA.HOG)')
+    self.layout.operator(ImportOmegaLevel.bl_idname, text='Omega Strain Level (Folder)')
 
 
 def register():
