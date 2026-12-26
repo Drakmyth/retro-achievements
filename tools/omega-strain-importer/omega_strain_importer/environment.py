@@ -4,6 +4,7 @@ import json
 import bpy
 from bpy.props import IntProperty, StringProperty
 
+from .background import IMAGE, WORLD, ApplyWorld, RemoveWorld
 from .sky import FILL, fit_camera
 
 PRESETS = 'omega_strain_fog_presets'
@@ -81,6 +82,15 @@ def apply_fog(scene, layer, preset):
     link(socket(mix.outputs, 'Result_Color'), output.inputs['Image'])
 
 
+def apply_level_fog(scene, layer, root, preset):
+    apply_fog(scene, layer, preset)
+    tree = scene.compositing_node_group
+    tree['disc_color'] = preset['color']
+    tree['horizon_enabled'] = False
+    if FILL in root: tree[FILL] = list(root[FILL])
+    elif FILL in tree: del tree[FILL]
+
+
 class ApplyFog(bpy.types.Operator):
     bl_idname = 'scene.omega_strain_apply_fog'
     bl_label = 'Apply Omega Strain Fog'
@@ -97,14 +107,9 @@ class ApplyFog(bpy.types.Operator):
             self.report({'ERROR'}, 'Fog preset not found'); return {'CANCELLED'}
         preset = presets[self.preset]
         try:
-            apply_fog(context.scene, context.view_layer, preset)
+            apply_level_fog(context.scene, context.view_layer, root, preset)
         except ValueError as error:
             self.report({'ERROR'}, str(error)); return {'CANCELLED'}
-        tree = context.scene.compositing_node_group
-        tree['disc_color'] = preset['color']
-        tree['horizon_enabled'] = False
-        if FILL in root: tree[FILL] = root[FILL].to_list()
-        elif FILL in tree: del tree[FILL]
         return {'FINISHED'}
 
 
@@ -181,13 +186,17 @@ class FogPanel(bpy.types.Panel):
                 text = 'Restore Disc Fog Color' if tree['horizon_enabled'] else 'Match Fog to Sky (Approximation)'
                 layout.operator(ToggleHorizon.bl_idname, text=text)
             layout.operator(RemoveFog.bl_idname)
+        world_active = bool(context.scene.world and context.scene.world.get(WORLD))
+        if world_active: layout.operator(RemoveWorld.bl_idname)
         found = False
         for root in context.scene.collection.children:
-            if PRESETS not in root: continue
+            if PRESETS not in root and IMAGE not in root: continue
             found = True
             box = layout.box(); box.label(text=root.name)
+            if IMAGE in root and not world_active:
+                box.operator(ApplyWorld.bl_idname).collection = root.name
             box.operator(FitSky.bl_idname).collection = root.name
-            for i,preset in enumerate(json.loads(root[PRESETS])):
+            for i,preset in enumerate(json.loads(root.get(PRESETS, '[]'))):
                 button = box.operator(ApplyFog.bl_idname, text=label(preset))
                 button.collection = root.name; button.preset = i
         if not found: layout.label(text='Import a level to see its fog presets')

@@ -9,12 +9,19 @@ import bpy
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 from omega_strain_importer import register, unregister
+from omega_strain_importer.background import DOME, IMAGE, MASK, WORLD
 from omega_strain_importer.environment import PRESETS, apply_fog
 from omega_strain_importer.sky import FILL, FOLLOW
 
 level = Path(sys.argv[sys.argv.index('--') + 1])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 register()
+scene = bpy.context.scene
+if level.name == 'KYRGSTAN': scene.render.engine = 'CYCLES'
+if level.name == 'TORONTO1':
+    old_world = scene.world
+    old_compositor = bpy.data.node_groups.new('Existing compositor', 'CompositorNodeTree')
+    scene.compositing_node_group = old_compositor
 assert bpy.ops.import_scene.omega_strain_level(directory=str(level)) == {'FINISHED'}
 root, = bpy.context.scene.collection.children
 terrain = root.children['Terrain']
@@ -24,9 +31,14 @@ skies = root.children['Sky assets']
 if level.name in {'TORONTO1', 'TOKYO', 'ZURICH'}:
     assert len(terrain.children) >= 100
     assert len(props.children) >= 20
-    assert any(not item.hide_render for item in skies.children)
+    assert root[DOME] in tuple(skies.children)
+    assert not root[DOME].hide_render or bpy.context.scene.world.get(WORLD)
+if level.name == 'KYRGSTAN':
+    assert scene.world.get(WORLD) and root[MASK].packed_file
+    assert scene.compositing_node_group['preset_label'] == '15:12A1 | 120–250 | RGB 1, 1, 3'
 if level.name == 'TORONTO1':
-    assert not skies.children['SKB_SKYBOX_00'].hide_render
+    assert scene.world == old_world and scene.compositing_node_group == old_compositor
+    assert IMAGE not in root and root[DOME] == skies.children['SKB_SKYBOX_00']
     assert props.children['DOOR_SUBGATE'].objects[0].matrix_world.to_scale().length < 1.6
     assert any(obj.matrix_world.determinant() < 0 for item in props.children if item.name.startswith('LGT_DOWN_GLOW') for obj in item.objects)
 if level.name == 'MINSK':
@@ -50,6 +62,17 @@ for folder,name in (('UKRAINE','INVIS_WALL'),('YEMEN2','GOBJ_INVISBARRIER')):
         assert f'Non-rendering props: {name} ×1' in report
 assert json.loads(root[PRESETS])
 if level.name == 'TOKYO':
+    assert root[IMAGE].packed_file
+    scene = bpy.context.scene
+    if scene.world and scene.world.get(WORLD):
+        assert root[DOME].hide_render
+        assert bpy.ops.scene.omega_strain_remove_world() == {'FINISHED'}
+        assert not root[DOME].hide_render
+    previous = scene.world
+    assert bpy.ops.scene.omega_strain_apply_world(collection=root.name) == {'FINISHED'}
+    assert scene.world.get(WORLD) and root[DOME].hide_render
+    assert bpy.ops.scene.omega_strain_remove_world() == {'FINISHED'}
+    assert scene.world == previous and not root[DOME].hide_render
     presets = json.loads(root[PRESETS]); first = presets[0]
     assert len(presets) == 5 and (first['near'], first['far']) == (150, 200)
     assert tuple(round(channel * 255) for channel in first['color']) == (32, 34, 36)

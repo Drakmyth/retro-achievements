@@ -12,8 +12,9 @@ import bpy
 from bpy.props import BoolProperty, StringProperty
 from mathutils import Matrix, Vector
 
+from .background import CLASSES as WORLD_CLASSES, DOME, IMAGE, MASK, apply_background, bake, default_world
 from .disc import fog_presets, load, records
-from .environment import CLASSES, PRESETS, SKY, SKY_INDEX, label
+from .environment import CLASSES, PRESETS, SKY, SKY_INDEX, apply_level_fog, label
 from .sky import FILL, follow_camera, solid_fill, tint_shader
 
 MODEL_NAME = re.compile(rb'([\w-]+)\.vum\x00', re.IGNORECASE)
@@ -99,8 +100,10 @@ def make_mesh(name, group, material, created, sky_asset=False):
     return mesh
 
 
-def import_steps(directory, scene, created):
+def import_steps(directory, scene, layer, created):
     directory = Path(directory)
+    auto_environment = (not any(obj.type != 'CAMERA' for obj in scene.objects)
+                        and scene.compositing_node_group is None and default_world(scene.world))
     placement = (directory/'DATA.POP').read_bytes()
     ter, gob, snd, sky, pnt = (placement.index(tag) for tag in (b'TER:', b'GOB:', b'SND:', b'SKY:', b'PNT:'))
     if not ter < gob < snd < sky < pnt:
@@ -112,7 +115,7 @@ def import_steps(directory, scene, created):
     sky_entries = list(MODEL_NAME.finditer(placement, sky, pnt))
     prop_entries = list(MODEL_NAME.finditer(placement, gob, snd))
     archives = {}
-    total = 3 + len(terrain) + len(sky_entries) + len(prop_entries)
+    total = 4 + len(terrain) + len(sky_entries) + len(prop_entries)
     done = 0
     for key in ('DATA.HOG', 'TEX.HOG', 'OBJECTS.HOG'):
         yield done / total, f'Reading {key}'
@@ -134,7 +137,8 @@ def import_steps(directory, scene, created):
     empty_terrain = 0
 
     sky_tint = None
-    fills = {}
+    fills, bake_parts = {}, {}
+    base_name = None
 
     def assemble(name, prop=False, sky_asset=False):
         nonlocal sky_tint
@@ -149,8 +153,10 @@ def import_steps(directory, scene, created):
             mesh = make_mesh(f'{name} {i:02d} {tex}', group, materials[key], created, sky_asset)
             if mesh is not None:
                 meshes.append(mesh)
-                if sky_asset and not additive and (fill := solid_fill(images[tex], group)) is not None:
-                    fills.setdefault(name, set()).add(fill)
+                if sky_asset:
+                    bake_parts.setdefault(name, []).append((images[tex], group, additive))
+                    if not additive and (fill := solid_fill(images[tex], group)) is not None:
+                        fills.setdefault(name, set()).add(fill)
         return meshes
 
     def insert(name, parent, matrix=None, static_prop=False, sheared=False):
@@ -210,6 +216,8 @@ def import_steps(directory, scene, created):
             for obj in collection.objects:
                 obj[SKY] = True; obj.pass_index = SKY_INDEX
             if visible:
+                base_name = name
+                root[DOME] = collection
                 if len(fills.get(name, ())) == 1: root[FILL] = next(iter(fills[name]))
                 if scene.camera:
                     for obj in collection.objects: follow_camera(obj, scene.camera)
@@ -234,6 +242,22 @@ def import_steps(directory, scene, created):
         sheared = any(abs(axes[i].normalized().dot(axes[j].normalized()))>1e-4 for i,j in ((0,1),(0,2),(1,2)))
         matrix = rot.to_4x4(); matrix.translation = Vector((x,y,z))
         counts['props'] += insert(name, props, matrix, static_prop=True, sheared=sheared) is not None
+    sky_status = 'No supported base sky for World conversion'
+    if base_name is not None:
+        parts = bake_parts[base_name]
+        if any(additive for _,_,additive in parts):
+            sky_status = 'Base sky uses additive blending; retained the dome'
+        else:
+            job = bake(directory.name, [(texture, group) for texture,group,_ in parts], root.get(FILL), created)
+            try:
+                while True: yield done / total, next(job)
+            except StopIteration as finished:
+                image, mask, reason = finished.value
+            if image is not None: root[IMAGE] = image
+            if mask is not None: root[MASK] = mask
+            sky_status = reason or ('Camera-only World sky applied' if auto_environment else 'World sky ready; apply it from the sidebar')
+    distinct = {(p['near'],p['far'],tuple(p['color'])) for p in presets}
+    auto_fog = auto_environment and len(distinct) == 1 and scene.render.engine == 'CYCLES'
     report = bpy.data.texts.new(f'{directory.name} import report')
     created.append(report)
     headline = ', '.join(f'{n:,} {key}' for key,n in counts.items())
@@ -244,11 +268,17 @@ def import_steps(directory, scene, created):
                  f'Disc entries: {len(terrain)} terrain, {len(prop_entries)} props, {len(sky_entries)} skies\n'
                  f'Props not imported: {empty_count} without render faces, {skipped_props} skipped\n'
                  + (f'Non-rendering props: {prop_details}\n' if prop_details else '')
+                 + f'\nSky background: {sky_status}\n'
                  + ('\nEnvironment fog presets (group:record | distance | color):\n'
                     + '\n'.join(map(label, presets)) + '\n' if presets else '')
                  + '\nStatic render import. Dynamic lighting, reflection passes, animated actors, and sky compositing are not reproduced.\n'
                  + '\n'.join(f'{issue} (×{n})' if n>1 else issue for issue,n in sorted(Counter(warnings).items())))
     scene.collection.children.link(root)
+    if auto_environment and IMAGE in root: apply_background(scene, root, created)
+    if auto_fog:
+        apply_level_fog(scene, layer, root, presets[0])
+        report.write('\nFog: applied the single distinct preset for Cycles')
+    elif presets: report.write('\nFog: choose a preset in the sidebar (Cycles)')
     return counts, report, len(set(warnings))
 
 
@@ -268,7 +298,7 @@ class ImportOmegaLevel(bpy.types.Operator):
             self.report({'ERROR'}, 'Select the folder containing the level’s DATA.HOG')
             return {'CANCELLED'}
         self.created = []
-        self.steps = import_steps(bpy.path.abspath(self.directory), context.scene, self.created)
+        self.steps = import_steps(bpy.path.abspath(self.directory), context.scene, context.view_layer, self.created)
         self.timer = None
         if bpy.app.background or not self.options.is_invoke:
             return self.advance(context, float('inf'))
@@ -331,10 +361,10 @@ def menu(self, _context):
 
 
 def register():
-    for cls in (ImportOmegaLevel, *CLASSES): bpy.utils.register_class(cls)
+    for cls in (ImportOmegaLevel, *WORLD_CLASSES, *CLASSES): bpy.utils.register_class(cls)
     bpy.types.TOPBAR_MT_file_import.append(menu)
 
 
 def unregister():
     bpy.types.TOPBAR_MT_file_import.remove(menu)
-    for cls in reversed((ImportOmegaLevel, *CLASSES)): bpy.utils.unregister_class(cls)
+    for cls in reversed((ImportOmegaLevel, *WORLD_CLASSES, *CLASSES)): bpy.utils.unregister_class(cls)
