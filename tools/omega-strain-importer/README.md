@@ -29,7 +29,7 @@ For a coverage sweep, run the same command once for each mission folder containi
 
 All 18 NTSC-U mission directories open in Blender 5.1.2. The current coverage sweep found:
 
-- **Terrain:** unsupported texture storage skips 33 sections in Minsk, six in Myanmar, two each in Belarus 2 and Yemen 1, and one each in Toronto 2 and Toronto 3.
+- **Terrain:** every listed terrain section imports or has no render faces. Automated texture decoder tests (`python test_textures.py`) cover packed RGB24 and direct 4-bit and 8-bit indexed uploads.
 - **Sky:** Italy and Lorelei have no imported sky; Yemen 1 is missing one cloud layer. The affected assets fail position-range decoding.
 - **Props:** Minsk skips 22 placements (`GATESMALL` transforms and a missing `INSIDEGLOW.TDX`); Ukraine and Yemen 2 each have one fewer placement than the disc-entry count without an explicit warning.
 

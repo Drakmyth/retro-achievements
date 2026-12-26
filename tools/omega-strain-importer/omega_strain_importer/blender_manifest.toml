@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "omega_strain_importer"
-version = "0.3.0"
+version = "0.4.0"
 name = "Omega Strain Level Importer"
 tagline = "Import a full level directly from the PS2 disc"
 maintainer = "RetroAchievements set tooling contributors"
