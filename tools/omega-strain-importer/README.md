@@ -31,6 +31,10 @@ Imports store the level’s disc presets. A fresh Cycles scene with no custom Wo
 
 An opaque static base sky can be baked from disc geometry, UVs, texture, and vertex shade into a packed camera-only World. It activates automatically in a fresh scene with no custom World or compositor. Otherwise use **Use World Sky**, or **Restore Sky Dome and Previous World** to undo it. This background is not a light source and does not depend on camera clipping. Open directions use the solid base fill when available, or keep the prior World background there. Skies that use transparency or additive passes retain the dome; consult the import report. For a retained dome, **Fit Sky to Active Camera** centers it and extends that camera’s far clip only as needed. Layered or animated skies are not baked.
 
+### Additive materials
+
+The importer reads the GS fixed-additive draw state and uses its `FIX / 128` strength in Blender. The blend uses Blender’s linear render space, not exact PS2 framebuffer arithmetic. Other blend modes do not become additive, and this does not add bloom or Blender light objects. Run `python test_blends.py` to test the decoder.
+
 ### Known coverage gaps
 
 All 18 NTSC-U mission directories open in Blender 5.1.2. The current coverage sweep found:

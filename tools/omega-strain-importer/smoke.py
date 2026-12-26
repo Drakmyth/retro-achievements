@@ -61,7 +61,18 @@ for folder,name in (('UKRAINE','INVIS_WALL'),('YEMEN2','GOBJ_INVISBARRIER')):
         assert 'Props not imported: 1 without render faces, 0 skipped' in report
         assert f'Non-rendering props: {name} ×1' in report
 assert json.loads(root[PRESETS])
+def material_strength(name):
+    material = bpy.data.materials[name]
+    nodes = material.node_tree.nodes
+    return next(node for node in nodes if node.type == 'EMISSION').inputs['Strength'].default_value, any(node.type == 'ADD_SHADER' for node in nodes)
+
+if level.name == 'TORONTO1':
+    assert material_strength('M_fbeam_glow') == (0.5, True)
 if level.name == 'TOKYO':
+    assert material_strength('BlueBeamGlow') == (0.25, True)
+    assert material_strength('gh_PSign') == (1, False)
+    assert material_strength('gh_BuildingSign01') == (1, False)
+    assert material_strength('telephone_light_map') == (1, False)
     assert root[IMAGE].packed_file
     scene = bpy.context.scene
     if scene.world and scene.world.get(WORLD):

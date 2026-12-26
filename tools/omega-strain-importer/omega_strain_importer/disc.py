@@ -13,6 +13,13 @@ def records(data):
     return {k.decode(): data[body+a:body+b] for k,a,b in zip(keys,offsets,ends)}
 
 
+def additive_factor(alpha):
+    """GS ALPHA (source − zero) × FIX + destination; other modes are separate."""
+    if alpha is not None and alpha & 0xff == 0x68:
+        return ((alpha >> 32) & 0xff) / 128
+    return None
+
+
 def fog_presets(placement, offset=0):
     start=placement.index(b'ENV:',offset)+4
     end=placement.index(b'NOD:',start)
