@@ -3,6 +3,7 @@ from array import array
 from collections import Counter
 from pathlib import Path
 from math import isfinite
+import json
 import re
 import struct
 from time import perf_counter
@@ -11,7 +12,8 @@ import bpy
 from bpy.props import BoolProperty, StringProperty
 from mathutils import Matrix, Vector
 
-from .disc import load, records
+from .disc import fog_presets, load, records
+from .environment import CLASSES, PRESETS, SKY, SKY_INDEX, label
 
 MODEL_NAME = re.compile(rb'([\w-]+)\.vum\x00', re.IGNORECASE)
 ADDITIVE = 0x8000000068
@@ -112,6 +114,12 @@ def import_steps(directory, scene, created):
     ground = make_collection('Terrain', root, created); props = make_collection('Placed props', root, created)
     skies = make_collection('Sky assets', root, created)
     warnings, materials, states, prototypes = [], {}, {}, {}
+    try:
+        presets = fog_presets(placement, pnt)
+    except FORMAT_ERRORS as error:
+        warnings.append(f'Environment presets unavailable: {error}')
+        presets = []
+    if presets: root[PRESETS] = json.dumps(presets)
     failed_prototypes, empty_props = {}, Counter()
     counts = dict(terrain=0, props=0, skies=0, triangles=0)
     empty_terrain = 0
@@ -182,6 +190,8 @@ def import_steps(directory, scene, created):
             visible = base_sky and not active_sky
             active_sky |= visible
             collection.hide_render = collection.hide_viewport = not visible
+            for obj in collection.objects:
+                obj[SKY] = True; obj.pass_index = SKY_INDEX
             if visible and scene.camera:
                 for obj in collection.objects:
                     obj.constraints.new('COPY_LOCATION').target = scene.camera
@@ -216,6 +226,8 @@ def import_steps(directory, scene, created):
                  f'Disc entries: {len(terrain)} terrain, {len(prop_entries)} props, {len(sky_entries)} skies\n'
                  f'Props not imported: {empty_count} without render faces, {skipped_props} skipped\n'
                  + (f'Non-rendering props: {prop_details}\n' if prop_details else '')
+                 + ('\nEnvironment fog presets (group:record | distance | color):\n'
+                    + '\n'.join(map(label, presets)) + '\n' if presets else '')
                  + '\nStatic render import. Dynamic lighting, reflection passes, animated actors, and sky compositing are not reproduced.\n'
                  + '\n'.join(f'{issue} (×{n})' if n>1 else issue for issue,n in sorted(Counter(warnings).items())))
     scene.collection.children.link(root)
@@ -301,10 +313,10 @@ def menu(self, _context):
 
 
 def register():
-    bpy.utils.register_class(ImportOmegaLevel)
+    for cls in (ImportOmegaLevel, *CLASSES): bpy.utils.register_class(cls)
     bpy.types.TOPBAR_MT_file_import.append(menu)
 
 
 def unregister():
     bpy.types.TOPBAR_MT_file_import.remove(menu)
-    bpy.utils.unregister_class(ImportOmegaLevel)
+    for cls in reversed((ImportOmegaLevel, *CLASSES)): bpy.utils.unregister_class(cls)
