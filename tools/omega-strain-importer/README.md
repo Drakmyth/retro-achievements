@@ -31,6 +31,6 @@ All 18 NTSC-U mission directories open in Blender 5.1.2. The current coverage sw
 
 - **Terrain:** every listed terrain section imports or has no render faces. Automated texture decoder tests (`python test_textures.py`) cover packed RGB24 and direct 4-bit and 8-bit indexed uploads.
 - **Sky:** all disc-listed sky assets import. Only the first supported base sky is shown by default; layered sky compositing is not reproduced. `python test_positions.py` checks saturated position decoding.
-- **Props:** Minsk skips 22 placements (`GATESMALL` transforms and a missing `INSIDEGLOW.TDX`); Ukraine and Yemen 2 each have one fewer placement than the disc-entry count without an explicit warning.
+- **Props:** Minsk skips 21 `LGT_INSIDEGLOW` placements because the mounted disc archives do not supply their referenced `INSIDEGLOW.TDX`. Ukraine’s `INVIS_WALL` and Yemen 2’s `GOBJ_INVISBARRIER` have no render faces and are counted separately from unsupported placements.
 
 The smoke test checks whole-level import, sky and prop collections, packed textures, and imported mesh attributes. Verified with Blender 5.1.2 on the mounted NTSC-U disc. Extension source is GPL-3.0-or-later.
