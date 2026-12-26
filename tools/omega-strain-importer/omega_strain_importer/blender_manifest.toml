@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "omega_strain_importer"
+version = "0.1.0"
+name = "Omega Strain Level Importer"
+tagline = "Import a full level directly from the PS2 disc"
+maintainer = "RetroAchievements set tooling contributors"
+type = "add-on"
+blender_version_min = "5.1.0"
+license = ["SPDX:GPL-3.0-or-later"]
+tags = ["Import-Export"]
+
+[permissions]
+files = "Read level archives from a user-selected mounted game disc"
