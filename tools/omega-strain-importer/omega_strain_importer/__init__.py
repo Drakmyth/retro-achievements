@@ -13,7 +13,7 @@ from bpy.props import BoolProperty, StringProperty
 from mathutils import Matrix, Vector
 
 from .background import CLASSES as WORLD_CLASSES, DOME, IMAGE, MASK, apply_background, bake, default_world
-from .disc import additive_factor, fog_presets, load, records
+from .disc import additive_blend, fog_presets, load, records
 from .environment import CLASSES, PRESETS, SKY, SKY_INDEX, apply_level_fog, label
 from .sky import FILL, follow_camera, solid_fill, tint_shader
 
@@ -58,8 +58,10 @@ def make_material(name, texture, additive, created, sky_tint=None):
     if additive is not None or any(a != 255 for a in rgba[3::4]):
         transparent = nodes.new('ShaderNodeBsdfTransparent')
         if additive is not None:
-            emission.inputs['Strength'].default_value = additive
-            mix = nodes.new('ShaderNodeAddShader'); mix.label = 'GS fixed additive (Blender approximation)'
+            strength, source_alpha = additive
+            if source_alpha: link(tex.outputs['Alpha'], emission.inputs['Strength'])
+            else: emission.inputs['Strength'].default_value = strength
+            mix = nodes.new('ShaderNodeAddShader'); mix.label = 'GS additive (Blender approximation)'
             link(transparent.outputs[0], mix.inputs[0]); link(surface, mix.inputs[1])
         else:
             mix = nodes.new('ShaderNodeMixShader')
@@ -148,7 +150,7 @@ def import_steps(directory, scene, layer, created):
         if sky_asset and sky_tint is None: sky_tint = tint_shader(created)
         for i, tex, group in parts:
             if not group: continue
-            additive = additive_factor(states.get((name, i)))
+            additive = additive_blend(states.get((name, i)))
             key = (tex, images[tex], additive, sky_asset)
             if key not in materials: materials[key] = make_material(tex, images[tex], additive, created, sky_tint if sky_asset else None)
             mesh = make_mesh(f'{name} {i:02d} {tex}', group, materials[key], created, sky_asset)
@@ -265,13 +267,14 @@ def import_steps(directory, scene, layer, created):
     empty_count = sum(empty_props.values())
     skipped_props = len(prop_entries) - counts['props'] - empty_count
     prop_details = ', '.join(f'{name} ×{n}' for name,n in sorted(empty_props.items()))
-    additive_counts = Counter(factor for _,_,factor,_ in materials if factor is not None)
-    additive_details = ', '.join(f'{factor:g} strength: {n}' for factor,n in sorted(additive_counts.items()))
+    additive_counts = Counter(blend for _,_,blend,_ in materials if blend is not None)
+    additive_details = ', '.join(f'{"source alpha" if source_alpha else f"fixed {factor:g}"}: {n}'
+                                 for (factor,source_alpha),n in sorted(additive_counts.items(), key=lambda item:(item[0][1],item[0][0])))
     report.write(headline + f'\n{len(materials)} packed materials; {empty_terrain} terrain entries without render faces\n'
                  f'Disc entries: {len(terrain)} terrain, {len(prop_entries)} props, {len(sky_entries)} skies\n'
                  f'Props not imported: {empty_count} without render faces, {skipped_props} skipped\n'
                  + (f'Non-rendering props: {prop_details}\n' if prop_details else '')
-                 + (f'\nFixed-additive materials (Blender approximation): {additive_details}\n' if additive_details else '')
+                 + (f'\nAdditive materials (Blender approximation): {additive_details}\n' if additive_details else '')
                  + f'\nSky background: {sky_status}\n'
                  + ('\nEnvironment fog presets (group:record | distance | color):\n'
                     + '\n'.join(map(label, presets)) + '\n' if presets else '')
