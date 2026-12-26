@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 from omega_strain_importer import register, unregister
 from omega_strain_importer.environment import PRESETS, apply_fog
+from omega_strain_importer.sky import FILL, FOLLOW
 
 level = Path(sys.argv[sys.argv.index('--') + 1])
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -56,9 +57,22 @@ if level.name == 'TOKYO':
     scene.render.engine = 'CYCLES'
     passes = layer.use_pass_z, layer.use_pass_object_index
     assert scene.compositing_node_group is None
+    assert tuple(root[FILL]) == (38, 39, 41)
+    fill = next(obj for obj in skies.children['SKB_SKYBOX01_STREET'].objects if 'Fill' in obj.name)
+    assert abs(fill.data.color_attributes[0].data[0].color[0] - 140/128) < 1e-6
+    cam = bpy.data.objects.new('Review camera', bpy.data.cameras.new('Review camera'))
+    scene.collection.objects.link(cam); scene.camera = cam; cam.data.clip_end = 600
+    assert bpy.ops.scene.omega_strain_fit_sky(collection=root.name) == {'FINISHED'}
+    assert cam.data.clip_end > 600 and fill.constraints[FOLLOW].target == cam
     assert bpy.ops.scene.omega_strain_apply_fog(collection=root.name, preset=0) == {'FINISHED'}
     tree = scene.compositing_node_group
     assert tree.nodes['Fog start'].inputs[1].default_value == 150
+    fog_color = next(i for i in tree.nodes['Fog color'].inputs if i.identifier == 'B_Color')
+    original = tuple(fog_color.default_value)
+    assert bpy.ops.scene.omega_strain_toggle_horizon() == {'FINISHED'}
+    assert tree['horizon_enabled'] and tuple(fog_color.default_value) != original
+    assert bpy.ops.scene.omega_strain_toggle_horizon() == {'FINISHED'}
+    assert not tree['horizon_enabled'] and tuple(fog_color.default_value) == original
     assert bpy.ops.scene.omega_strain_apply_fog(collection=root.name, preset=1) == {'FINISHED'}
     assert tree.nodes['Fog start'].inputs[1].default_value == 200
     assert bpy.ops.scene.omega_strain_remove_fog() == {'FINISHED'}
