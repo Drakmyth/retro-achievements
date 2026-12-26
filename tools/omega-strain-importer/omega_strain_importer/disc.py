@@ -36,9 +36,13 @@ def fog_presets(placement, offset=0):
         entry=start+4+76*index
         group,record,*color=struct.unpack_from('<II3f',placement,entry)
         near,far=struct.unpack_from('<2f',placement,entry+28)
-        if not all(map(isfinite,(*color,near,far))) or not 0<=near<far or not all(0<=c<=1 for c in color):
+        if not all(map(isfinite,(*color,near,far))) or not 0<near<far or not all(0<=c<=1 for c in color):
             raise ValueError(f'Invalid fog values in ENV record {index+1}')
-        presets.append(dict(group=group,record=record,color=color,near=near,far=far))
+        # SCUS-97264 loads this byte at 0x17888c and selects the fog path at 0x132eb4.
+        method = placement[entry+64]
+        if method not in (0, 1):
+            raise ValueError(f'Unknown fog method in ENV record {index+1}: {method}')
+        presets.append(dict(group=group,record=record,color=color,near=near,far=far,before_texture=bool(method)))
     return presets
 
 

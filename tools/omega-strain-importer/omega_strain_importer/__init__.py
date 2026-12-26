@@ -15,6 +15,7 @@ from mathutils import Matrix, Vector
 from .background import CLASSES as WORLD_CLASSES, DOME, IMAGE, MASK, apply_background, bake, default_world
 from .disc import additive_blend, fog_presets, load, records
 from .environment import CLASSES, PRESETS, SKY, SKY_INDEX, apply_level_fog, label
+from .fog import GROUP, make_fog
 from .sky import FILL, follow_camera, solid_fill, tint_shader
 
 MODEL_NAME = re.compile(rb'([\w-]+)\.vum\x00', re.IGNORECASE)
@@ -29,7 +30,7 @@ def make_collection(name, parent, created):
     return collection
 
 
-def make_material(name, texture, additive, created, sky_tint=None):
+def make_material(name, texture, additive, created, sky_tint=None, fog=None):
     w, h, rgba = texture
     image = bpy.data.images.new(name, width=w, height=h, alpha=True)
     created.append(image)
@@ -50,6 +51,11 @@ def make_material(name, texture, additive, created, sky_tint=None):
         tint = nodes.new('ShaderNodeGroup'); tint.node_tree = sky_tint
         link(tex.outputs['Color'], tint.inputs['Texture']); link(color.outputs['Color'], tint.inputs['Shade'])
         link(tint.outputs[0], emission.inputs[0])
+    elif fog is not None:
+        shader = nodes.new('ShaderNodeGroup'); shader.node_tree = fog
+        link(tex.outputs['Color'], shader.inputs['Texture'])
+        link(color.outputs['Color'], shader.inputs['Shade'])
+        link(shader.outputs['Color'], emission.inputs[0])
     else:
         mul = nodes.new('ShaderNodeMixRGB'); mul.blend_type = 'MULTIPLY'; mul.inputs[0].default_value = 1
         link(tex.outputs['Color'], mul.inputs[1]); link(color.outputs['Color'], mul.inputs[2])
@@ -134,7 +140,10 @@ def import_steps(directory, scene, layer, created):
     except FORMAT_ERRORS as error:
         warnings.append(f'Environment presets unavailable: {error}')
         presets = []
-    if presets: root[PRESETS] = json.dumps(presets)
+    fog = make_fog(created) if presets else None
+    if presets:
+        root[PRESETS] = json.dumps(presets)
+        root[GROUP] = fog
     failed_prototypes, empty_props = {}, Counter()
     counts = dict(terrain=0, props=0, skies=0, triangles=0)
     empty_terrain = 0
@@ -150,9 +159,13 @@ def import_steps(directory, scene, layer, created):
         if sky_asset and sky_tint is None: sky_tint = tint_shader(created)
         for i, tex, group in parts:
             if not group: continue
-            additive = additive_blend(states.get((name, i)))
-            key = (tex, images[tex], additive, sky_asset)
-            if key not in materials: materials[key] = make_material(tex, images[tex], additive, created, sky_tint if sky_asset else None)
+            state = states.get((name, i))
+            additive = additive_blend(state)
+            fogged = fog is not None and not sky_asset and state is not None and state & 255 == 0x44
+            key = (tex, images[tex], additive, sky_asset, fogged)
+            if key not in materials:
+                materials[key] = make_material(tex, images[tex], additive, created,
+                                               sky_tint if sky_asset else None, fog if fogged else None)
             mesh = make_mesh(f'{name} {i:02d} {tex}', group, materials[key], created, sky_asset)
             if mesh is not None:
                 meshes.append(mesh)
@@ -259,15 +272,15 @@ def import_steps(directory, scene, layer, created):
             if image is not None: root[IMAGE] = image
             if mask is not None: root[MASK] = mask
             sky_status = reason or ('Camera-only World sky applied' if auto_environment else 'World sky ready; apply it from the sidebar')
-    distinct = {(p['near'],p['far'],tuple(p['color'])) for p in presets}
-    auto_fog = auto_environment and len(distinct) == 1 and scene.render.engine == 'CYCLES'
+    distinct = {(p['near'],p['far'],tuple(p['color']),p['before_texture']) for p in presets}
+    auto_fog = len(distinct) == 1
     report = bpy.data.texts.new(f'{directory.name} import report')
     created.append(report)
     headline = ', '.join(f'{n:,} {key}' for key,n in counts.items())
     empty_count = sum(empty_props.values())
     skipped_props = len(prop_entries) - counts['props'] - empty_count
     prop_details = ', '.join(f'{name} ×{n}' for name,n in sorted(empty_props.items()))
-    additive_counts = Counter(blend for _,_,blend,_ in materials if blend is not None)
+    additive_counts = Counter(blend for _,_,blend,_,_ in materials if blend is not None)
     additive_details = ', '.join(f'{"source alpha" if source_alpha else f"fixed {factor:g}"}: {n}'
                                  for (factor,source_alpha),n in sorted(additive_counts.items(), key=lambda item:(item[0][1],item[0][0])))
     report.write(headline + f'\n{len(materials)} packed materials; {empty_terrain} terrain entries without render faces\n'
@@ -284,8 +297,8 @@ def import_steps(directory, scene, layer, created):
     if auto_environment and IMAGE in root: apply_background(scene, root, created)
     if auto_fog:
         apply_level_fog(scene, layer, root, presets[0])
-        report.write('\nFog: applied the single distinct preset for Cycles')
-    elif presets: report.write('\nFog: choose a preset in the sidebar (Cycles)')
+        report.write('\nFog: applied the single distinct material fog preset')
+    elif presets: report.write('\nFog: active area is unknown; choose a disc preset in the sidebar')
     return counts, report, len(set(warnings))
 
 
