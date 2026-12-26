@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from omega_strain_importer import register, unregister
 from omega_strain_importer.background import DOME, IMAGE, MASK, WORLD
 from omega_strain_importer.environment import PRESETS, apply_fog
+from omega_strain_importer.fog import GROUP
 from omega_strain_importer.sky import FILL, FOLLOW
 
 level = Path(sys.argv[sys.argv.index('--') + 1])
@@ -35,7 +36,8 @@ if level.name in {'TORONTO1', 'TOKYO', 'ZURICH'}:
     assert not root[DOME].hide_render or bpy.context.scene.world.get(WORLD)
 if level.name == 'KYRGSTAN':
     assert scene.world.get(WORLD) and root[MASK].packed_file
-    assert scene.compositing_node_group['preset_label'] == '15:12A1 | 120–250 | RGB 1, 1, 3'
+    assert scene.compositing_node_group is None
+    assert root[GROUP]['preset_label'] == '15:12A1 | 120–250 | RGB 1, 1, 3'
 if level.name == 'TORONTO1':
     assert scene.world == old_world and scene.compositing_node_group == old_compositor
     assert IMAGE not in root and root[DOME] == skies.children['SKB_SKYBOX_00']
@@ -83,6 +85,8 @@ if level.name == 'TOKYO':
     assert strength.links[0].from_node.image.alpha_mode == 'CHANNEL_PACKED'
 if level.name == 'MYANMAR':
     assert 'Additive materials' not in report
+    assert root[GROUP].nodes['Enabled'].outputs[0].default_value == 1
+    assert root[GROUP].nodes['Before texture'].outputs[0].default_value == 0
 if level.name == 'TOKYO':
     assert root[IMAGE].packed_file
     scene = bpy.context.scene
@@ -110,21 +114,18 @@ if level.name == 'TOKYO':
     assert bpy.ops.scene.omega_strain_fit_sky(collection=root.name) == {'FINISHED'}
     assert cam.data.clip_end > 600 and fill.constraints[FOLLOW].target == cam
     assert bpy.ops.scene.omega_strain_apply_fog(collection=root.name, preset=0) == {'FINISHED'}
-    tree = scene.compositing_node_group
-    assert tree.nodes['Fog start'].inputs[1].default_value == 150
-    fog_color = next(i for i in tree.nodes['Fog color'].inputs if i.identifier == 'B_Color')
-    original = tuple(fog_color.default_value)
-    assert bpy.ops.scene.omega_strain_toggle_horizon() == {'FINISHED'}
-    assert tree['horizon_enabled'] and tuple(fog_color.default_value) != original
-    assert bpy.ops.scene.omega_strain_toggle_horizon() == {'FINISHED'}
-    assert not tree['horizon_enabled'] and tuple(fog_color.default_value) == original
-    assert bpy.ops.scene.omega_strain_apply_fog(collection=root.name, preset=1) == {'FINISHED'}
-    assert tree.nodes['Fog start'].inputs[1].default_value == 200
-    assert bpy.ops.scene.omega_strain_remove_fog() == {'FINISHED'}
+    tree = root[GROUP]
+    assert tree.nodes['Before texture'].outputs[0].default_value == 1
+    assert tree.nodes['Reciprocal scale'].outputs[0].default_value == 600
     assert scene.compositing_node_group is None
-    assert (layer.use_pass_z, layer.use_pass_object_index) == passes
     user_tree = bpy.data.node_groups.new('Existing setup', 'CompositorNodeTree')
     scene.compositing_node_group = user_tree
+    assert bpy.ops.scene.omega_strain_apply_fog(collection=root.name, preset=1) == {'FINISHED'}
+    assert tree.nodes['Reciprocal scale'].outputs[0].default_value == 1000
+    assert bpy.ops.scene.omega_strain_apply_fog(collection=root.name, preset=-1) == {'FINISHED'}
+    assert tree.nodes['Enabled'].outputs[0].default_value == 0
+    assert scene.compositing_node_group == user_tree
+    assert (layer.use_pass_z, layer.use_pass_object_index) == passes
     try:
         apply_fog(scene, layer, first)
     except ValueError:

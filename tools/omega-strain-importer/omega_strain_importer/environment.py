@@ -1,10 +1,11 @@
-"""Opt-in compositor fog using environment presets stored with each import."""
+"""Material fog controls and compatibility with older compositor-based imports."""
 import json
 
 import bpy
 from bpy.props import IntProperty, StringProperty
 
 from .background import IMAGE, WORLD, ApplyWorld, RemoveWorld
+from .fog import GROUP, configure
 from .sky import FILL, fit_camera
 
 PRESETS = 'omega_strain_fog_presets'
@@ -83,6 +84,11 @@ def apply_fog(scene, layer, preset):
 
 
 def apply_level_fog(scene, layer, root, preset):
+    if GROUP in root:
+        tree = root[GROUP]
+        configure(tree, preset)
+        tree['preset_label'] = label(preset)
+        return
     apply_fog(scene, layer, preset)
     tree = scene.compositing_node_group
     tree['disc_color'] = preset['color']
@@ -96,12 +102,15 @@ class ApplyFog(bpy.types.Operator):
     bl_label = 'Apply Omega Strain Fog'
     bl_options = {'UNDO'}
     collection: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    preset: IntProperty(min=0, options={'HIDDEN', 'SKIP_SAVE'})
+    preset: IntProperty(min=-1, options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
         root = context.scene.collection.children.get(self.collection)
         if root is None or PRESETS not in root:
             self.report({'ERROR'}, 'Select a level imported into this scene'); return {'CANCELLED'}
+        if self.preset == -1 and GROUP in root:
+            configure(root[GROUP], None)
+            return {'FINISHED'}
         presets = json.loads(root[PRESETS])
         if self.preset >= len(presets):
             self.report({'ERROR'}, 'Fog preset not found'); return {'CANCELLED'}
@@ -196,6 +205,10 @@ class FogPanel(bpy.types.Panel):
             if IMAGE in root and not world_active:
                 box.operator(ApplyWorld.bl_idname).collection = root.name
             box.operator(FitSky.bl_idname).collection = root.name
+            if GROUP in root and 'preset_label' in root[GROUP]:
+                box.label(text=root[GROUP]['preset_label'])
+                button = box.operator(ApplyFog.bl_idname, text='Disable Material Fog')
+                button.collection = root.name; button.preset = -1
             for i,preset in enumerate(json.loads(root.get(PRESETS, '[]'))):
                 button = box.operator(ApplyFog.bl_idname, text=label(preset))
                 button.collection = root.name; button.preset = i
