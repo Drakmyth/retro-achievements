@@ -35,6 +35,10 @@ An opaque static base sky can be baked from disc geometry, UVs, texture, and ver
 
 The importer reads the GS fixed-additive draw state and uses its `FIX / 128` strength in Blender. The blend uses Blender’s linear render space, not exact PS2 framebuffer arithmetic. Other blend modes do not become additive, and this does not add bloom or Blender light objects. Run `python test_blends.py` to test the decoder.
 
+### Reflection evidence audit
+
+Run `python audit_reflections.py E:/GAMEDATA` to look for authored horizontal mirror geometry in mission terrain. It requires verified source-over receivers, exact mirrored positions and UVs with matching texture payloads, and connected geometry that meets the receiving mesh. Shared edge spans can extend the receiver; a shared corner is insufficient. Use `--output path.json` for diagnostic mesh and face IDs. This is not an importer feature and does not detect vertical mirrors, cutscene geometry, or reflection textures.
+
 ### Known coverage gaps
 
 All 18 NTSC-U mission directories open in Blender 5.1.2. The current coverage sweep found:
