@@ -16,6 +16,7 @@ from .background import CLASSES as WORLD_CLASSES, DOME, IMAGE, MASK, apply_backg
 from .disc import additive_blend, fixed_opacity, fog_presets, load, records
 from .environment import CLASSES, PRESETS, SKY, SKY_INDEX, apply_level_fog, label
 from .fog import GROUP, make_fog
+from .glow import CLASSES as GLOW_CLASSES, SOURCE, halo_shader
 from .shots import CLASSES as SHOT_CLASSES, MISSION
 from .sky import FILL, follow_camera, solid_fill, tint_shader
 
@@ -153,12 +154,13 @@ def import_steps(directory, scene, layer, created):
     failed_prototypes, empty_props = {}, Counter()
     counts = dict(terrain=0, props=0, skies=0, triangles=0)
     empty_terrain = 0
+    halos = 0
 
     sky_tint = None
     fills, bake_parts = {}, {}
     base_name = None
 
-    def assemble(name, prop=False, sky_asset=False):
+    def assemble(name, prop=False, sky_asset=False, corona=False):
         nonlocal sky_tint
         parts, images, _, _ = load(directory, name, prop=prop, archives=archives, blend_states=states)
         meshes = []
@@ -171,10 +173,11 @@ def import_steps(directory, scene, layer, created):
             if state is not None and state & 255 == 0x64 and opacity is None:
                 warnings.append(f'Unsupported fixed source-over strength {(state >> 32) & 255}/128')
             fogged = fog is not None and not sky_asset and (opacity is not None or state is not None and state & 255 == 0x44)
-            key = (tex, images[tex], additive, opacity, sky_asset, fogged)
+            key = (tex, images[tex], additive, opacity, sky_asset, fogged, corona)
             if key not in materials:
                 materials[key] = make_material(tex, images[tex], additive, created,
                                                sky_tint if sky_asset else None, fog if fogged else None, opacity)
+                if corona: halo_shader(materials[key])
             mesh = make_mesh(f'{name} {i:02d} {tex}', group, materials[key], created, sky_asset)
             if mesh is not None:
                 meshes.append(mesh)
@@ -185,20 +188,21 @@ def import_steps(directory, scene, layer, created):
                         fills.setdefault(name, set()).add(fill)
         return meshes
 
-    def insert(name, parent, matrix=None, static_prop=False, sheared=False):
+    def insert(name, parent, matrix=None, static_prop=False, sheared=False, corona=False):
         nonlocal empty_terrain
-        if static_prop and name in failed_prototypes:
-            warnings.append(failed_prototypes[name]); return None
+        key = (name, corona)
+        if static_prop and key in failed_prototypes:
+            warnings.append(failed_prototypes[key]); return None
         try:
             if static_prop:
-                if name not in prototypes: prototypes[name] = assemble(name, prop=True)
-                meshes = prototypes[name]
+                if key not in prototypes: prototypes[key] = assemble(name, prop=True, corona=corona)
+                meshes = prototypes[key]
             else:
                 meshes = assemble(name, sky_asset=parent == skies)
         except FORMAT_ERRORS as error:
             issue = f'{name}: {type(error).__name__}: {error or "unsupported packet or texture layout"}'
             warnings.append(issue)
-            if static_prop: failed_prototypes[name] = issue
+            if static_prop: failed_prototypes[key] = issue
             return None
         if not meshes:
             if parent == ground: empty_terrain += 1
@@ -206,7 +210,9 @@ def import_steps(directory, scene, layer, created):
             return None
         collection = make_collection(name, parent, created)
         anchor = None
-        if sheared:
+        if corona:
+            collection.hide_render = collection.hide_viewport = True
+        if sheared and not corona:
             # Object transforms decompose into location, rotation and scale;
             # the parent inverse can store the complete affine placement.
             anchor = bpy.data.objects.new(f'{name} placement', None)
@@ -219,6 +225,10 @@ def import_steps(directory, scene, layer, created):
                 obj.parent = anchor
                 obj.matrix_parent_inverse = matrix
             elif matrix is not None: obj.matrix_world = matrix
+            if corona and len(meshes) == 1:
+                xs = [vertex.co.x for vertex in mesh.vertices]
+                radius = (max(xs)-min(xs))/2
+                if radius > 0: obj[SOURCE] = radius
             counts['triangles'] += len(mesh.polygons)
         return collection
 
@@ -267,7 +277,15 @@ def import_steps(directory, scene, layer, created):
             warnings.append(f'{name}: unsupported placement transform'); continue
         sheared = any(abs(axes[i].normalized().dot(axes[j].normalized()))>1e-4 for i,j in ((0,1),(0,2),(1,2)))
         matrix = rot.to_4x4(); matrix.translation = Vector((x,y,z))
-        counts['props'] += insert(name, props, matrix, static_prop=True, sheared=sheared) is not None
+        kind, = struct.unpack_from('<I', placement, hit.start()-12)
+        collection = insert(name, props, matrix, static_prop=True, sheared=sheared, corona=kind == 4)
+        if collection is not None:
+            counts['props'] += 1
+            if kind == 4:
+                if any(SOURCE in obj for obj in collection.objects): halos += 1
+                else: warnings.append(f'{name}: unsupported authored halo geometry')
+            elif kind == 6:
+                warnings.append(f'{name}: alternate glow placement retained as a static mesh')
     sky_status = 'No supported base sky for World conversion'
     if base_name is not None:
         parts = bake_parts[base_name]
@@ -290,10 +308,10 @@ def import_steps(directory, scene, layer, created):
     empty_count = sum(empty_props.values())
     skipped_props = len(prop_entries) - counts['props'] - empty_count
     prop_details = ', '.join(f'{name} ×{n}' for name,n in sorted(empty_props.items()))
-    additive_counts = Counter(blend for _,_,blend,_,_,_ in materials if blend is not None)
+    additive_counts = Counter(blend for _,_,blend,_,_,_,_ in materials if blend is not None)
     additive_details = ', '.join(f'{"source alpha" if source_alpha else f"fixed {factor:g}"}: {n}'
                                  for (factor,source_alpha),n in sorted(additive_counts.items(), key=lambda item:(item[0][1],item[0][0])))
-    fixed_counts = Counter(opacity for _,_,_,opacity,_,_ in materials if opacity is not None)
+    fixed_counts = Counter(opacity for _,_,_,opacity,_,_,_ in materials if opacity is not None)
     fixed_details = ', '.join(f'{opacity:g}: {n}' for opacity,n in sorted(fixed_counts.items()))
     report.write(headline + f'\n{len(materials)} packed materials; {empty_terrain} terrain entries without render faces\n'
                  f'Disc entries: {len(terrain)} terrain, {len(prop_entries)} props, {len(sky_entries)} skies\n'
@@ -301,6 +319,7 @@ def import_steps(directory, scene, layer, created):
                  + (f'Non-rendering props: {prop_details}\n' if prop_details else '')
                  + (f'\nAdditive materials (Blender approximation): {additive_details}\n' if additive_details else '')
                  + (f'\nFixed source-over materials (Blender approximation): {fixed_details}\n' if fixed_details else '')
+                 + f'\nAuthored lamp halo sources: {halos} (Refresh Lamp Halos for a camera preview)\n'
                  + f'\nSky background: {sky_status}\n'
                  + ('\nEnvironment fog presets (group:record | distance | color):\n'
                     + '\n'.join(map(label, presets)) + '\n' if presets else '')
@@ -394,10 +413,10 @@ def menu(self, _context):
 
 
 def register():
-    for cls in (ImportOmegaLevel, *WORLD_CLASSES, *SHOT_CLASSES, *CLASSES): bpy.utils.register_class(cls)
+    for cls in (ImportOmegaLevel, *WORLD_CLASSES, *SHOT_CLASSES, *GLOW_CLASSES, *CLASSES): bpy.utils.register_class(cls)
     bpy.types.TOPBAR_MT_file_import.append(menu)
 
 
 def unregister():
     bpy.types.TOPBAR_MT_file_import.remove(menu)
-    for cls in reversed((ImportOmegaLevel, *WORLD_CLASSES, *SHOT_CLASSES, *CLASSES)): bpy.utils.unregister_class(cls)
+    for cls in reversed((ImportOmegaLevel, *WORLD_CLASSES, *SHOT_CLASSES, *GLOW_CLASSES, *CLASSES)): bpy.utils.unregister_class(cls)

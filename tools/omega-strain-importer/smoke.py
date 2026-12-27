@@ -12,6 +12,7 @@ from omega_strain_importer import register, unregister
 from omega_strain_importer.background import DOME, IMAGE, MASK, WORLD
 from omega_strain_importer.environment import PRESETS, apply_fog
 from omega_strain_importer.fog import GROUP
+from omega_strain_importer.glow import SOURCE
 from omega_strain_importer.sky import FILL, FOLLOW
 
 level = Path(sys.argv[sys.argv.index('--') + 1])
@@ -55,6 +56,11 @@ if level.name == 'MINSK':
 assert all(obj.data.uv_layers and obj.data.color_attributes for obj in root.all_objects if obj.type == 'MESH')
 assert all(img.packed_file for img in bpy.data.images)
 report = bpy.data.texts[f'{level.name} import report'].as_string()
+halos = [obj for obj in root.all_objects if SOURCE in obj]
+expected_halos = {'TOKYO': 176, 'ZURICH': 148, 'KYRGSTAN': 17, 'TORONTO3': 0}
+if level.name in expected_halos:
+    assert len(halos) == expected_halos[level.name], (level.name, len(halos))
+assert all(obj.users_collection[0].hide_render for obj in halos)
 if level.name == 'MINSK':
     assert 'Props not imported: 0 without render faces, 21 skipped' in report
     assert 'INSIDEGLOW.TDX (×21)' in report
