@@ -69,7 +69,8 @@ def make_fog(created):
 def configure(tree, preset):
     tree.nodes['Enabled'].outputs[0].default_value = float(preset is not None)
     if preset is None:
-        if 'preset_label' in tree: del tree['preset_label']
+        for key in ('preset_label', 'preset_id'):
+            if key in tree: del tree[key]
         return
     near, far = preset['near'], preset['far']
     tree.nodes['Reciprocal scale'].outputs[0].default_value = near*far/(far-near)

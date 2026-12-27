@@ -16,6 +16,7 @@ from .background import CLASSES as WORLD_CLASSES, DOME, IMAGE, MASK, apply_backg
 from .disc import additive_blend, fog_presets, load, records
 from .environment import CLASSES, PRESETS, SKY, SKY_INDEX, apply_level_fog, label
 from .fog import GROUP, make_fog
+from .shots import CLASSES as SHOT_CLASSES, MISSION
 from .sky import FILL, follow_camera, solid_fill, tint_shader
 
 MODEL_NAME = re.compile(rb'([\w-]+)\.vum\x00', re.IGNORECASE)
@@ -132,6 +133,7 @@ def import_steps(directory, scene, layer, created):
         done += 1
     # Keep unfinished geometry out of the viewport and dependency graph.
     root = make_collection(f'Omega Strain — {directory.name}', None, created)
+    root[MISSION] = directory.name.upper()
     ground = make_collection('Terrain', root, created); props = make_collection('Placed props', root, created)
     skies = make_collection('Sky assets', root, created)
     warnings, materials, states, prototypes = [], {}, {}, {}
@@ -381,10 +383,10 @@ def menu(self, _context):
 
 
 def register():
-    for cls in (ImportOmegaLevel, *WORLD_CLASSES, *CLASSES): bpy.utils.register_class(cls)
+    for cls in (ImportOmegaLevel, *WORLD_CLASSES, *SHOT_CLASSES, *CLASSES): bpy.utils.register_class(cls)
     bpy.types.TOPBAR_MT_file_import.append(menu)
 
 
 def unregister():
     bpy.types.TOPBAR_MT_file_import.remove(menu)
-    for cls in reversed((ImportOmegaLevel, *WORLD_CLASSES, *CLASSES)): bpy.utils.unregister_class(cls)
+    for cls in reversed((ImportOmegaLevel, *WORLD_CLASSES, *SHOT_CLASSES, *CLASSES)): bpy.utils.unregister_class(cls)
