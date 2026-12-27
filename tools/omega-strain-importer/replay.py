@@ -68,6 +68,7 @@ parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--geometry', action='store_true', help='Also export in-frustum vertices and seed camera intrinsics')
 parser.add_argument('--pick', type=Path, help='Ray-cast marked seed pixels for one shot')
 parser.add_argument('--no-render', action='store_true')
+parser.add_argument('--halos', action='store_true', help='Render the authored lamp halo preview')
 args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 args.output.mkdir(parents=True, exist_ok=True)
 if len({p.stem for p in args.shots}) != len(args.shots): parser.error('Shot filenames must be distinct')
@@ -85,6 +86,7 @@ for index, path in enumerate(args.shots):
     if args.pick: pick(scene,args.pick,args.output/f'{path.stem}.landmarks.json')
     if args.geometry: export_geometry(scene, args.output/f'{path.stem}.geometry.json')
     if not args.no_render:
+        if args.halos: bpy.ops.scene.omega_strain_refresh_halos()
         scene.render.image_settings.file_format = 'PNG'
         scene.render.filepath = str((args.output/f'{path.stem}.png').resolve())
         bpy.ops.render.render(write_still=True)
