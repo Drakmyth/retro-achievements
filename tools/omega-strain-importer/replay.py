@@ -9,6 +9,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from omega_strain_importer import register
+from omega_strain_importer.live_glow import SETTING
 from omega_strain_importer.shots import apply, level
 
 
@@ -86,7 +87,7 @@ for index, path in enumerate(args.shots):
     if args.pick: pick(scene,args.pick,args.output/f'{path.stem}.landmarks.json')
     if args.geometry: export_geometry(scene, args.output/f'{path.stem}.geometry.json')
     if not args.no_render:
-        if args.halos: bpy.ops.scene.omega_strain_refresh_halos()
+        setattr(scene, SETTING, args.halos)
         scene.render.image_settings.file_format = 'PNG'
         scene.render.filepath = str((args.output/f'{path.stem}.png').resolve())
         bpy.ops.render.render(write_still=True)

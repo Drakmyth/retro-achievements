@@ -192,9 +192,7 @@ class FogPanel(bpy.types.Panel):
         row = layout.row(align=True)
         row.operator('scene.omega_strain_save_shot', text='Save Shot')
         row.operator('scene.omega_strain_load_shot', text='Apply Shot')
-        row = self.layout.row(align=True)
-        row.operator('scene.omega_strain_refresh_halos')
-        row.operator('scene.omega_strain_clear_halos', text='Clear')
+        self.layout.prop(context.scene, 'omega_strain_live_halos')
         tree = context.scene.compositing_node_group
         if tree and tree.get(FOG):
             layout.label(text=tree['preset_label'])
