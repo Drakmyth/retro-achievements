@@ -16,7 +16,8 @@ from .background import CLASSES as WORLD_CLASSES, DOME, IMAGE, MASK, apply_backg
 from .disc import additive_blend, fixed_opacity, fog_presets, load, records
 from .environment import CLASSES, PRESETS, SKY, SKY_INDEX, apply_level_fog, label
 from .fog import GROUP, make_fog
-from .glow import CLASSES as GLOW_CLASSES, SOURCE, halo_shader
+from .glow import SOURCE, halo_shader
+from . import live_glow
 from .shots import CLASSES as SHOT_CLASSES, MISSION
 from .sky import FILL, follow_camera, solid_fill, tint_shader
 
@@ -319,7 +320,7 @@ def import_steps(directory, scene, layer, created):
                  + (f'Non-rendering props: {prop_details}\n' if prop_details else '')
                  + (f'\nAdditive materials (Blender approximation): {additive_details}\n' if additive_details else '')
                  + (f'\nFixed source-over materials (Blender approximation): {fixed_details}\n' if fixed_details else '')
-                 + f'\nAuthored lamp halo sources: {halos} (Refresh Lamp Halos for a camera preview)\n'
+                 + f'\nAuthored lamp halo sources: {halos} (Live Lamp Halos for the active camera)\n'
                  + f'\nSky background: {sky_status}\n'
                  + ('\nEnvironment fog presets (group:record | distance | color):\n'
                     + '\n'.join(map(label, presets)) + '\n' if presets else '')
@@ -331,6 +332,8 @@ def import_steps(directory, scene, layer, created):
         apply_level_fog(scene, layer, root, presets[0])
         report.write('\nFog: applied the single distinct material fog preset')
     elif presets: report.write('\nFog: active area is unknown; choose a disc preset in the sidebar')
+    if halos and auto_environment and not bpy.app.background and live_glow.SETTING not in scene:
+        setattr(scene, live_glow.SETTING, True)
     return counts, report, len(set(warnings))
 
 
@@ -413,10 +416,12 @@ def menu(self, _context):
 
 
 def register():
-    for cls in (ImportOmegaLevel, *WORLD_CLASSES, *SHOT_CLASSES, *GLOW_CLASSES, *CLASSES): bpy.utils.register_class(cls)
+    for cls in (ImportOmegaLevel, *WORLD_CLASSES, *SHOT_CLASSES, *CLASSES): bpy.utils.register_class(cls)
     bpy.types.TOPBAR_MT_file_import.append(menu)
+    live_glow.register()
 
 
 def unregister():
+    live_glow.unregister()
     bpy.types.TOPBAR_MT_file_import.remove(menu)
-    for cls in reversed((ImportOmegaLevel, *WORLD_CLASSES, *SHOT_CLASSES, *GLOW_CLASSES, *CLASSES)): bpy.utils.unregister_class(cls)
+    for cls in reversed((ImportOmegaLevel, *WORLD_CLASSES, *SHOT_CLASSES, *CLASSES)): bpy.utils.unregister_class(cls)

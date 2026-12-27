@@ -94,51 +94,17 @@ def refresh(scene, layer, root):
         positions = [transform @ Vector(((local.x+x*half)*scale, (local.y+y*half)*scale, -plane))
                      for x,y in ((-1,-1), (1,-1), (1,1), (-1,1))]
         mesh = bpy.data.meshes.new(source.name + ' halo')
+        mesh[OVERLAY] = True
         mesh.from_pydata(positions, [], [(0, 1, 2, 3)])
         uv = mesh.uv_layers.new()
         for loop, coord in zip(uv.uv, ((0,0), (1,0), (1,1), (0,1))):
             loop.vector = coord
         mesh.materials.append(source.data.materials[0])
         obj = bpy.data.objects.new(mesh.name, mesh)
+        obj[OVERLAY] = True
         obj.color[3] = visible / 5
         obj.visible_diffuse = obj.visible_glossy = obj.visible_transmission = False
         obj.visible_volume_scatter = obj.visible_shadow = False
         collection.objects.link(obj)
         count += 1
     return count
-
-
-class RefreshHalos(bpy.types.Operator):
-    bl_idname = 'scene.omega_strain_refresh_halos'
-    bl_label = 'Refresh Lamp Halos'
-    bl_description = 'Build preview halos for the active camera; refresh after changing the shot'
-    bl_options = {'REGISTER', 'UNDO'}
-
-    def execute(self, context):
-        from .shots import level
-        try:
-            root = level(context.scene)
-        except ValueError as error:
-            self.report({'WARNING'}, str(error))
-            return {'CANCELLED'}
-        count = refresh(context.scene, context.view_layer, root)
-        self.report({'INFO'}, f'{count} visible lamp halos')
-        return {'FINISHED'}
-
-
-class ClearHalos(bpy.types.Operator):
-    bl_idname = 'scene.omega_strain_clear_halos'
-    bl_label = 'Clear Lamp Halos'
-    bl_options = {'REGISTER', 'UNDO'}
-
-    def execute(self, context):
-        from .shots import level
-        try:
-            clear(level(context.scene))
-        except ValueError as error:
-            self.report({'WARNING'}, str(error))
-            return {'CANCELLED'}
-        return {'FINISHED'}
-
-
-CLASSES = (RefreshHalos, ClearHalos)
