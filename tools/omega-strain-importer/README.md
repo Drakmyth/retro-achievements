@@ -25,6 +25,21 @@ blender -b --python-exit-code 1 --python smoke.py -- E:/GAMEDATA/TORONTO1
 
 For a coverage sweep, run the same command once for each mission folder containing `DATA.POP`. Compare the rendered asset counts with `Disc entries` in the report, subtracting terrain entries without render faces. This tests import coverage, not visual fidelity.
 
+### Repeatable screenshots
+
+In **N → Omega Strain → Environment Fog**, use **Save Shot** or **Apply Shot** for one freshly imported mission. Recipes store the active camera, crop, exposure, render engine, fog preset, sky option, and optional selected mesh transforms. Replay from a clean import. They do not store custom compositors, lights, modifiers (including custom pose modifiers), or runtime actors. Save a `.blend` for those.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python replay.py -- E:/GAMEDATA seed.json --output review --geometry
+python fit_camera.py seed.json review/seed.geometry.json review/match --gs frame.gs.zst --zstd-library F:/Emulation/PCSX2/zstd.dll
+blender -b --factory-startup --python-exit-code 1 --python replay.py -- E:/GAMEDATA review/match.shot.json --output review
+python review_shot.py gameplay.png review/match.shot.png review/comparison.png --fit review/match.fit.json --gap "Runtime actor not imported"
+```
+
+Pass multiple recipe paths for a batch. Fitting uses NumPy/SciPy; comparison sheets use Pillow. GS fitting refines a **nearby** seed, not a camera search from scratch; it matches packed XYZF/STQ vertices using screen position, depth, and UV. Adjust `--viewport X Y WIDTH HEIGHT` or `--frame` for a different capture. Use uncropped 100% perspective renders for fitting. Rejected fits write diagnostics but no replacement camera.
+
+For artwork, pass `--pick marks.json` to `replay.py` to ray-cast marks from the seed image. Each mark is `{"label":"vault rim","seed_pixel":[180,72],"pixel":[153,74],"holdout":false}` with top-left pixel coordinates. Mark at least six fit points across multiple depths and three independent holdouts. Use the exported `.landmarks.json` with `fit_camera.py --landmarks` in place of `--gs`. Once the camera passes, document remaining render differences rather than fitting them away.
+
 ### Environment fog
 
 Fog is applied automatically when all disc presets agree. If the active area is ambiguous, choose a disc preset in **3D Viewport → N → Omega Strain → Environment Fog**; the preset selects the shading method. Fog can be disabled there. Imported terrain and props use the reciprocal camera-depth fade before or after texture modulation as directed by the `ENV:` record. This is a per-surface approximation to the game’s quantized per-vertex fog. It leaves skies, unverified blend modes, and existing compositors unchanged. Area selection and transitions are not reproduced. Run `blender --background --python-exit-code 1 --python test_fog_render.py` to check both shader paths at known depths. Reimport older levels to replace compositor fog; remove any old fog compositor before reimporting to avoid applying fog twice.

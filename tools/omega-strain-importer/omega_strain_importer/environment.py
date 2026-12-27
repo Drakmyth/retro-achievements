@@ -88,6 +88,7 @@ def apply_level_fog(scene, layer, root, preset):
         tree = root[GROUP]
         configure(tree, preset)
         tree['preset_label'] = label(preset)
+        tree['preset_id'] = [preset['group'], preset['record']]
         return
     apply_fog(scene, layer, preset)
     tree = scene.compositing_node_group
@@ -187,7 +188,10 @@ class FogPanel(bpy.types.Panel):
 
     def draw(self, context):
         layout = self.layout
-        layout.label(text='Cycles render approximation')
+        layout.label(text='Material fog (legacy compositor on old imports)')
+        row = layout.row(align=True)
+        row.operator('scene.omega_strain_save_shot', text='Save Shot')
+        row.operator('scene.omega_strain_load_shot', text='Apply Shot')
         tree = context.scene.compositing_node_group
         if tree and tree.get(FOG):
             layout.label(text=tree['preset_label'])
