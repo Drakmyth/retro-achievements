@@ -13,6 +13,15 @@ def records(data):
     return {k.decode(): data[body+a:body+b] for k,a,b in zip(keys,offsets,ends)}
 
 
+def fixed_opacity(alpha):
+    """GS (Cs - Cd) * FIX / 128 + Cd, when expressible as source-over."""
+    if alpha is not None and alpha & 255 == 0x64:
+        strength = (alpha >> 32) & 255
+        if strength <= 128:
+            return strength / 128
+    return None
+
+
 def additive_blend(alpha):
     """Return (strength, uses_source_alpha) for GS (source − zero) × C + destination."""
     if alpha is None:

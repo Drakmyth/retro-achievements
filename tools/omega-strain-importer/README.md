@@ -46,9 +46,11 @@ Fog is applied automatically when all disc presets agree. If the active area is 
 
 An opaque static base sky can be baked from disc geometry, UVs, texture, and vertex shade into a packed camera-only World. It activates automatically in a fresh scene with no custom World or compositor. Otherwise use **Use World Sky**, or **Restore Sky Dome and Previous World** to undo it. This background is not a light source and does not depend on camera clipping. Open directions use the solid base fill when available, or keep the prior World background there. Skies that use transparency or additive passes retain the dome; consult the import report. For a retained dome, **Fit Sky to Active Camera** centers it and extends that camera’s far clip only as needed. Layered or animated skies are not baked.
 
-### Additive materials
+### Framebuffer blend approximations
 
 The importer reads GS additive draw states and uses either the disc’s `FIX / 128` strength or the decoded source texture’s alpha, as specified by the draw state. The blend uses Blender’s linear render space, not exact PS2 framebuffer arithmetic. Other blend modes do not become additive, and this does not add bloom or Blender light objects. Run `python test_blends.py` to test the decoder.
+
+Fixed source-over (`0x64`) uses `FIX / 128` independently of texture alpha when the weight is in 0–1. The source is fogged before Blender mixes it with the surface behind it. This is a linear-light approximation, not GS alpha-test, depth-write, or draw-order emulation. Run `blender -b --factory-startup --python-exit-code 1 --python test_fixed_render.py` to check four weights and fog ordering.
 
 ### Known coverage gaps
 

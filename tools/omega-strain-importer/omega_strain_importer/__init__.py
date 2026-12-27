@@ -13,7 +13,7 @@ from bpy.props import BoolProperty, StringProperty
 from mathutils import Matrix, Vector
 
 from .background import CLASSES as WORLD_CLASSES, DOME, IMAGE, MASK, apply_background, bake, default_world
-from .disc import additive_blend, fog_presets, load, records
+from .disc import additive_blend, fixed_opacity, fog_presets, load, records
 from .environment import CLASSES, PRESETS, SKY, SKY_INDEX, apply_level_fog, label
 from .fog import GROUP, make_fog
 from .shots import CLASSES as SHOT_CLASSES, MISSION
@@ -31,11 +31,11 @@ def make_collection(name, parent, created):
     return collection
 
 
-def make_material(name, texture, additive, created, sky_tint=None, fog=None):
+def make_material(name, texture, additive, created, sky_tint=None, fog=None, opacity=None):
     w, h, rgba = texture
     image = bpy.data.images.new(name, width=w, height=h, alpha=True)
     created.append(image)
-    if additive is not None: image.alpha_mode = 'CHANNEL_PACKED'
+    if additive is not None or opacity is not None: image.alpha_mode = 'CHANNEL_PACKED'
     stride = w * 4
     image.pixels.foreach_set(array('f', (v/255 for y in reversed(range(h)) for v in rgba[y*stride:(y+1)*stride])))
     image.pack()
@@ -62,7 +62,7 @@ def make_material(name, texture, additive, created, sky_tint=None, fog=None):
         link(tex.outputs['Color'], mul.inputs[1]); link(color.outputs['Color'], mul.inputs[2])
         link(mul.outputs[0], emission.inputs[0])
     surface = emission.outputs[0]
-    if additive is not None or any(a != 255 for a in rgba[3::4]):
+    if additive is not None or (opacity < 1 if opacity is not None else any(a != 255 for a in rgba[3::4])):
         transparent = nodes.new('ShaderNodeBsdfTransparent')
         if additive is not None:
             strength, source_alpha = additive
@@ -72,7 +72,11 @@ def make_material(name, texture, additive, created, sky_tint=None, fog=None):
             link(transparent.outputs[0], mix.inputs[0]); link(surface, mix.inputs[1])
         else:
             mix = nodes.new('ShaderNodeMixShader')
-            link(tex.outputs['Alpha'], mix.inputs[0]); link(transparent.outputs[0], mix.inputs[1]); link(surface, mix.inputs[2])
+            if opacity is None: link(tex.outputs['Alpha'], mix.inputs[0])
+            else:
+                mix.label = 'GS fixed source-over (Blender approximation)'
+                mix.inputs[0].default_value = opacity
+            link(transparent.outputs[0], mix.inputs[1]); link(surface, mix.inputs[2])
         surface = mix.outputs[0]
     link(surface, nodes.new('ShaderNodeOutputMaterial').inputs[0])
     return material
@@ -163,17 +167,21 @@ def import_steps(directory, scene, layer, created):
             if not group: continue
             state = states.get((name, i))
             additive = additive_blend(state)
-            fogged = fog is not None and not sky_asset and state is not None and state & 255 == 0x44
-            key = (tex, images[tex], additive, sky_asset, fogged)
+            opacity = fixed_opacity(state)
+            if state is not None and state & 255 == 0x64 and opacity is None:
+                warnings.append(f'Unsupported fixed source-over strength {(state >> 32) & 255}/128')
+            fogged = fog is not None and not sky_asset and (opacity is not None or state is not None and state & 255 == 0x44)
+            key = (tex, images[tex], additive, opacity, sky_asset, fogged)
             if key not in materials:
                 materials[key] = make_material(tex, images[tex], additive, created,
-                                               sky_tint if sky_asset else None, fog if fogged else None)
+                                               sky_tint if sky_asset else None, fog if fogged else None, opacity)
             mesh = make_mesh(f'{name} {i:02d} {tex}', group, materials[key], created, sky_asset)
             if mesh is not None:
                 meshes.append(mesh)
                 if sky_asset:
-                    bake_parts.setdefault(name, []).append((images[tex], group, additive))
-                    if additive is None and (fill := solid_fill(images[tex], group)) is not None:
+                    blended = additive is not None or opacity is not None
+                    bake_parts.setdefault(name, []).append((images[tex], group, blended))
+                    if not blended and (fill := solid_fill(images[tex], group)) is not None:
                         fills.setdefault(name, set()).add(fill)
         return meshes
 
@@ -263,8 +271,8 @@ def import_steps(directory, scene, layer, created):
     sky_status = 'No supported base sky for World conversion'
     if base_name is not None:
         parts = bake_parts[base_name]
-        if any(additive is not None for _,_,additive in parts):
-            sky_status = 'Base sky uses additive blending; retained the dome'
+        if any(blended for _,_,blended in parts):
+            sky_status = 'Base sky uses framebuffer blending; retained the dome'
         else:
             job = bake(directory.name, [(texture, group) for texture,group,_ in parts], root.get(FILL), created)
             try:
@@ -282,14 +290,17 @@ def import_steps(directory, scene, layer, created):
     empty_count = sum(empty_props.values())
     skipped_props = len(prop_entries) - counts['props'] - empty_count
     prop_details = ', '.join(f'{name} ×{n}' for name,n in sorted(empty_props.items()))
-    additive_counts = Counter(blend for _,_,blend,_,_ in materials if blend is not None)
+    additive_counts = Counter(blend for _,_,blend,_,_,_ in materials if blend is not None)
     additive_details = ', '.join(f'{"source alpha" if source_alpha else f"fixed {factor:g}"}: {n}'
                                  for (factor,source_alpha),n in sorted(additive_counts.items(), key=lambda item:(item[0][1],item[0][0])))
+    fixed_counts = Counter(opacity for _,_,_,opacity,_,_ in materials if opacity is not None)
+    fixed_details = ', '.join(f'{opacity:g}: {n}' for opacity,n in sorted(fixed_counts.items()))
     report.write(headline + f'\n{len(materials)} packed materials; {empty_terrain} terrain entries without render faces\n'
                  f'Disc entries: {len(terrain)} terrain, {len(prop_entries)} props, {len(sky_entries)} skies\n'
                  f'Props not imported: {empty_count} without render faces, {skipped_props} skipped\n'
                  + (f'Non-rendering props: {prop_details}\n' if prop_details else '')
                  + (f'\nAdditive materials (Blender approximation): {additive_details}\n' if additive_details else '')
+                 + (f'\nFixed source-over materials (Blender approximation): {fixed_details}\n' if fixed_details else '')
                  + f'\nSky background: {sky_status}\n'
                  + ('\nEnvironment fog presets (group:record | distance | color):\n'
                     + '\n'.join(map(label, presets)) + '\n' if presets else '')
